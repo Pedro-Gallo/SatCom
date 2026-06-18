@@ -55,16 +55,23 @@ def elevation_angle(sat, station):
 
     Returns:
         elevation in radians
+        (+90 = overhead, 0 = horizon, negative = below horizon)
     """
 
     gamma = central_angle(sat, station)
+
+    re = EARTH_RADIUS
+    rs = re + sat.altitude
+
     d = satellite_distance(sat, station)
 
-    rs = EARTH_RADIUS + sat.altitude
+    sin_elevation = (
+        rs * np.cos(gamma) - re
+    ) / d
 
-    return np.acos(
-        rs * np.sin(gamma) / d
-    )
+    sin_elevation = np.clip(sin_elevation, -1.0, 1.0)
+
+    return np.arcsin(sin_elevation)
 
 
 def azimuth_angle(sat, station):

@@ -145,3 +145,22 @@ def test_washington_geo_link():
 
     # Satellite should be visible
     assert elevation > deg(5)
+
+
+def test_satellite_below_horizon():
+
+    station = GroundStation(
+        latitude=deg(0),
+        longitude=deg(0)
+    )
+
+    sat = Satellite.create_geo(
+        longitude=deg(180)
+    )
+
+    elevation = elevation_angle(
+        sat,
+        station
+    )
+
+    assert elevation < 0
