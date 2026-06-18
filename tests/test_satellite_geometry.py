@@ -10,7 +10,7 @@ from models.ground_station import GroundStation
 
 from geometry.satellite_geometry import (
     central_angle,
-    station_to_satellite_dist,
+    satellite_distance,
     elevation_angle,
     azimuth_angle,
 )
@@ -109,7 +109,7 @@ def test_washington_geo_link():
         station
     )
 
-    distance = station_to_satellite_dist(
+    distance = satellite_distance(
         satellite,
         station
     )

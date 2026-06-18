@@ -32,7 +32,7 @@ def central_angle(sat, station):
     return np.acos(cos_gamma)
 
 
-def station_to_satellite_dist(sat, station):
+def satellite_distance(sat, station):
     """
     Computes the distance between satellite and ground station.
     """
@@ -58,7 +58,7 @@ def elevation_angle(sat, station):
     """
 
     gamma = central_angle(sat, station)
-    d = station_to_satellite_dist(sat, station)
+    d = satellite_distance(sat, station)
 
     rs = EARTH_RADIUS + sat.altitude
 

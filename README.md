@@ -306,14 +306,27 @@ Link margin:
 
 # Development Roadmap
 
-## Version 0.1 — Core Geometry
+## Version 0.1 — Core Geometry ✅
 
-- [x] Earth station model
+- [x] Ground station model
+    - Latitude / longitude representation
+    - Coordinate validation
+
 - [x] GEO satellite model
-- [x] Distance calculation
-- [x] Elevation calculation
-- [x] Azimuth calculation
+    - GEO factory creation
+    - Equatorial orbit assumption
+    - Orbital altitude handling
 
+- [x] Satellite-ground geometry
+    - Central angle calculation
+    - Slant range (distance) calculation
+    - Elevation angle calculation
+    - Azimuth angle calculation
+
+- [x] Validation
+    - Unit tests with known GEO scenarios
+    - Washington DC ↔ GEO satellite test case
+    - Basic edge cases (satellite overhead)
 ---
 
 ## Version 0.2 — Link Budget
