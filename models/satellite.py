@@ -1,5 +1,3 @@
-
-
 class Satellite:
     GEO_ALTITUDE = 35786e3  # meters
 

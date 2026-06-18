@@ -1,5 +1,3 @@
-
-
 class GroundStation:
     def __init__(
         self,

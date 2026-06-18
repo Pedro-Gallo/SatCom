@@ -309,33 +309,55 @@ Link margin:
 ## Version 0.1 — Core Geometry ✅
 
 - [x] Ground station model
-    - Latitude / longitude representation
-    - Coordinate validation
+    - [x] Latitude / longitude representation
+    - [x] Coordinate validation
 
 - [x] GEO satellite model
-    - GEO factory creation
-    - Equatorial orbit assumption
-    - Orbital altitude handling
+    - [x] GEO factory creation
+    - [x] Equatorial orbit assumption
+    - [x] Orbital altitude handling
 
 - [x] Satellite-ground geometry
-    - Central angle calculation
-    - Slant range (distance) calculation
-    - Elevation angle calculation
-    - Azimuth angle calculation
+    - [x] Central angle calculation
+    - [x] Slant range (distance) calculation
+    - [x] Elevation angle calculation
+    - [x] Azimuth angle calculation
 
 - [x] Validation
-    - Unit tests with known GEO scenarios
-    - Washington DC ↔ GEO satellite test case
-    - Basic edge cases (satellite overhead)
+    - [x] Unit tests with known GEO scenarios
+    - [x] Washington DC ↔ GEO satellite test case
+    - [x] Satellite overhead case
+    - [x] Satellite below horizon case
 ---
 
 ## Version 0.2 — Link Budget
 
-- [ ] EIRP calculation
+- [ ] Transmitter chain
+    - [x] Signal power representation (dBW)
+    - [x] Filter losses
+    - [x] Amplifier gains
+    - [x] Modulator losses
+    - [x] Antenna gain
+    - [x] EIRP calculation
+
 - [ ] Propagation losses
-- [ ] Receiver noise model
-- [ ] C/N calculation
-- [ ] Link margin
+    - [ ] Free-space path loss (FSPL)
+    - [ ] Atmospheric losses
+    - [ ] Polarization losses
+
+- [ ] Receiver chain
+    - [ ] Antenna gain
+    - [ ] System noise temperature
+    - [ ] Noise power calculation
+
+- [ ] Link performance
+    - [ ] Received power calculation
+    - [ ] Carrier-to-noise ratio (C/N)
+    - [ ] Link margin
+
+- [ ] Validation
+    - [ ] GEO link budget reference case
+    - [ ] Comparison with expected textbook values
 
 ---
 
@@ -354,6 +376,61 @@ Link margin:
 - [ ] Input validation
 - [ ] Result visualization
 - [ ] Export reports
+
+---
+
+# Project Notes
+
+## Units and conventions
+
+- Internal angle representation:
+    - Radians
+
+- Internal distance representation:
+    - Meters
+
+- Power representation:
+    - Linear values internally where appropriate
+    - dB/dBW for communication calculations
+
+- Longitude convention:
+    - East positive
+    - West negative
+
+---
+
+## Geometry assumptions
+
+- Earth model:
+    - Spherical Earth approximation
+    - Mean Earth radius: 6378.137 km
+
+- GEO satellite assumptions:
+    - Circular equatorial orbit
+    - Zero inclination
+    - Fixed longitude
+    - Altitude: 35786 km above Earth's surface
+
+- Ground station coordinates:
+    - Geodetic latitude/longitude
+    - No terrain effects considered
+
+---
+
+## Current limitations
+
+The current model does not include:
+
+- Earth oblateness (WGS84 ellipsoid)
+- Atmospheric refraction
+- Terrain obstruction
+- Satellite attitude/orientation
+- Antenna pointing errors
+- Atmospheric attenuation
+- Rain fading
+- Doppler effects
+
+These will be considered in future versions if needed.
 
 ---
 
