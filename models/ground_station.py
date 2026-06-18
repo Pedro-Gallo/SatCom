@@ -1,8 +1,10 @@
-from dataclasses import dataclass
 
 
-@dataclass
-class GEOSatellite:
-
-    longitude: float
-    altitude: float = 35786e3
+class GroundStation:
+    def __init__(
+        self,
+        latitude: float,
+        longitude: float,
+    ):
+        self.latitude = latitude
+        self.longitude = longitude

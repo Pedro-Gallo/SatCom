@@ -1,0 +1,147 @@
+import os
+import sys
+import numpy as np
+
+# Look up one directory level to find the project root
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from models.satellite import Satellite
+from models.ground_station import GroundStation
+
+from geometry.satellite_geometry import (
+    central_angle,
+    station_to_satellite_dist,
+    elevation_angle,
+    azimuth_angle,
+)
+
+
+def deg(value):
+    """Degrees to radians helper."""
+    return np.deg2rad(value)
+
+
+def test_geo_satellite_creation():
+    sat = Satellite.create_geo(
+        longitude=deg(20)
+    )
+
+    assert sat.latitude == 0
+    assert sat.is_geo
+
+    assert np.isclose(
+        sat.altitude,
+        35786e3,
+        rtol=0.01
+    )
+
+
+def test_northeast_satellite():
+
+    station = GroundStation(
+        latitude=deg(0),
+        longitude=deg(0)
+    )
+
+    sat = Satellite(
+        latitude=deg(10),
+        longitude=deg(10),
+        altitude=500e3
+    )
+
+    az = azimuth_angle(
+        sat,
+        station
+    )
+
+    # Satellite should be approximately northeast
+    assert np.isclose(
+        az,
+        deg(45),
+        atol=deg(5)
+    )
+
+
+def test_satellite_directly_above_station():
+
+    station = GroundStation(
+        latitude=deg(0),
+        longitude=deg(0)
+    )
+
+    sat = Satellite.create_geo(
+        longitude=deg(0)
+    )
+
+    elevation = elevation_angle(
+        sat,
+        station
+    )
+
+    azimuth = azimuth_angle(
+        sat,
+        station
+    )
+
+    assert np.isclose(
+        elevation,
+        deg(90),
+        atol=deg(0.1)
+    )
+
+
+def test_washington_geo_link():
+    """
+    Washington DC receiving from GEO satellite at 134W.
+    """
+
+    station = GroundStation(
+        latitude=deg(38.8),
+        longitude=deg(-77)
+    )
+
+    satellite = Satellite.create_geo(
+        longitude=deg(-134)
+    )
+
+    gamma = central_angle(
+        satellite,
+        station
+    )
+
+    distance = station_to_satellite_dist(
+        satellite,
+        station
+    )
+
+    elevation = elevation_angle(
+        satellite,
+        station
+    )
+
+    azimuth = azimuth_angle(
+        satellite,
+        station
+    )
+
+    # Sanity check for central angle
+    assert 0 < gamma < np.pi
+
+    # Approximate values
+    expected_elevation = deg(16.8)
+    expected_azimuth = deg(248)
+
+    assert np.isclose(
+        elevation,
+        expected_elevation,
+        atol=deg(1)
+    )
+
+    assert np.isclose(
+        azimuth,
+        expected_azimuth,
+        atol=deg(2)
+    )
+
+    # Satellite should be visible
+    assert elevation > deg(5)
