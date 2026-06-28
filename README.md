@@ -154,6 +154,7 @@ The project follows a modular architecture:
 │   └── globe.py
 │
 ├── examples/
+│   ├── animate_geo_orbit.py
 │   ├── animate_leo_orbit.py
 │   ├── plot_geo_link.py
 │   ├── plot_leo_orbit.py
@@ -293,6 +294,18 @@ python examples/animate_leo_orbit.py --save /tmp/satcom_leo_orbit.gif --no-show
 ```
 
 Use `--frames` to control the finite frame count when saving.
+
+Animate the GEO satellite and station link:
+
+```bash
+python examples/animate_geo_orbit.py
+```
+
+In headless environments, save the animation as a GIF:
+
+```bash
+python examples/animate_geo_orbit.py --save /tmp/satcom_geo_orbit.gif --no-show
+```
 
 ---
 

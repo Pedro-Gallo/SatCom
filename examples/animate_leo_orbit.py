@@ -46,6 +46,12 @@ def build_parser():
         default=120,
         help="Number of animation frames."
     )
+    parser.add_argument(
+        "--interval",
+        type=int,
+        default=180,
+        help="Delay between animation frames in milliseconds."
+    )
     return parser
 
 
@@ -73,6 +79,7 @@ def main():
 
     print(f"Period: {orbit.period / 60:.1f} min")
     print(f"Frames: {args.frames}")
+    print(f"Interval: {args.interval} ms")
 
     fig, _, animation = animate_orbit_link_eci(
         orbit,
@@ -81,12 +88,17 @@ def main():
         initial_greenwich_sidereal_angle=deg(0.0),
         minimum_elevation=deg(5.0),
         show=show_window,
+        interval=args.interval,
         frame_count=args.frames if args.save else None,
         title="Animated LEO Orbit Link"
     )
 
     if args.save:
-        animation.save(args.save, writer="pillow", fps=20)
+        animation.save(
+            args.save,
+            writer="pillow",
+            fps=max(1, round(1000 / args.interval))
+        )
 
 
 if __name__ == "__main__":

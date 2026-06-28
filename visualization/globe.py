@@ -1,4 +1,7 @@
 import os
+import struct
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -17,11 +20,50 @@ from geometry.satellite_geometry import (
 from geometry.utils import EARTH_RADIUS, EARTH_ROTATION_RATE
 
 EARTH_COLOR = "lightskyblue"
+EARTH_ALPHA = 0.58
+LAND_OUTLINE_COLOR = "darkseagreen"
+LAND_OUTLINE_ALPHA = 0.95
 GROUND_STATION_COLOR = "tab:blue"
 SATELLITE_COLOR = "tab:orange"
 SUBSATELLITE_COLOR = "tab:purple"
 VISIBLE_LINK_COLOR = "tab:green"
 BLOCKED_LINK_COLOR = "tab:red"
+
+COARSE_LAND_OUTLINES_DEG = [
+    [
+        (72, -165), (70, -135), (55, -125), (50, -100), (30, -115),
+        (15, -100), (8, -80), (25, -70), (45, -60), (60, -75),
+        (70, -95), (72, -165),
+    ],
+    [
+        (12, -80), (8, -65), (-5, -50), (-20, -40), (-55, -70),
+        (-45, -75), (-20, -70), (0, -80), (12, -80),
+    ],
+    [
+        (35, -10), (60, -10), (70, 30), (55, 60), (45, 100),
+        (60, 140), (35, 150), (10, 110), (5, 75), (25, 45),
+        (35, 20), (35, -10),
+    ],
+    [
+        (35, -17), (30, 10), (10, 35), (-5, 30), (-35, 20),
+        (-35, 10), (-15, -15), (10, -15), (35, -17),
+    ],
+    [
+        (-10, 110), (-15, 155), (-35, 150), (-45, 115), (-25, 110),
+        (-10, 110),
+    ],
+    [
+        (72, -45), (80, -20), (75, 25), (65, 15), (60, -35),
+        (72, -45),
+    ],
+]
+COASTLINE_SHP_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "ref"
+    / "costline"
+    / "ne_110m_coastline"
+    / "ne_110m_coastline.shp"
+)
 
 
 def _set_equal_axes(ax, limit):
@@ -29,6 +71,124 @@ def _set_equal_axes(ax, limit):
     ax.set_ylim(-limit, limit)
     ax.set_zlim(-limit, limit)
     ax.set_box_aspect((1, 1, 1))
+
+
+def _earth_surface_grid(earth_radius_km):
+    u = np.linspace(0, 2 * np.pi, 72)
+    v = np.linspace(0, np.pi, 36)
+
+    return (
+        earth_radius_km * np.outer(np.cos(u), np.sin(v)),
+        earth_radius_km * np.outer(np.sin(u), np.sin(v)),
+        earth_radius_km * np.outer(np.ones_like(u), np.cos(v)),
+    )
+
+
+def _read_polyline_shapefile(path):
+    outlines = []
+
+    with path.open("rb") as shapefile:
+        shapefile.seek(100)
+
+        while True:
+            record_header = shapefile.read(8)
+            if len(record_header) == 0:
+                break
+            if len(record_header) < 8:
+                raise ValueError("invalid shapefile record header")
+
+            _, content_length_words = struct.unpack(">2i", record_header)
+            content = shapefile.read(content_length_words * 2)
+            if len(content) < 44:
+                continue
+
+            shape_type = struct.unpack("<i", content[:4])[0]
+            if shape_type != 3:  # PolyLine
+                continue
+
+            num_parts, num_points = struct.unpack("<2i", content[36:44])
+            parts_offset = 44
+            points_offset = parts_offset + 4 * num_parts
+            parts = list(struct.unpack(
+                f"<{num_parts}i",
+                content[parts_offset:points_offset]
+            ))
+            parts.append(num_points)
+
+            for start, end in zip(parts[:-1], parts[1:]):
+                outline = []
+                for point_index in range(start, end):
+                    point_offset = points_offset + point_index * 16
+                    longitude, latitude = struct.unpack(
+                        "<2d",
+                        content[point_offset:point_offset + 16]
+                    )
+                    outline.append((latitude, longitude))
+
+                if len(outline) >= 2:
+                    outlines.append(outline)
+
+    return outlines
+
+
+@lru_cache(maxsize=1)
+def _load_land_outlines_deg():
+    if COASTLINE_SHP_PATH.exists():
+        return _read_polyline_shapefile(COASTLINE_SHP_PATH)
+
+    return COARSE_LAND_OUTLINES_DEG
+
+
+def _land_outline_positions_km(points_deg, greenwich_sidereal_angle=0.0):
+    positions = np.array([
+        spherical_to_cartesian(
+            latitude=np.deg2rad(latitude),
+            longitude=np.deg2rad(longitude),
+            radius=EARTH_RADIUS * 1.002
+        )
+        for latitude, longitude in points_deg
+    ])
+
+    if greenwich_sidereal_angle != 0.0:
+        positions = ecef_to_eci(
+            positions,
+            greenwich_sidereal_angle=greenwich_sidereal_angle
+        )
+
+    return positions / 1000
+
+
+def _plot_earth(ax, greenwich_sidereal_angle=0.0):
+    earth_radius_km = EARTH_RADIUS / 1000
+    x, y, z = _earth_surface_grid(earth_radius_km)
+
+    ax.plot_surface(
+        x,
+        y,
+        z,
+        color=EARTH_COLOR,
+        alpha=EARTH_ALPHA,
+        linewidth=0,
+        shade=True
+    )
+
+    land_lines = []
+    for outline in _load_land_outlines_deg():
+        positions_km = _land_outline_positions_km(
+            outline,
+            greenwich_sidereal_angle=greenwich_sidereal_angle
+        )
+        line, = ax.plot(
+            positions_km[:, 0],
+            positions_km[:, 1],
+            positions_km[:, 2],
+            color=LAND_OUTLINE_COLOR,
+            linewidth=1.5,
+            alpha=LAND_OUTLINE_ALPHA,
+        )
+        land_lines.append(line)
+
+    return land_lines
 
 
 def _format_geometry_label(satellite, station):
@@ -96,21 +256,7 @@ def plot_satellite_geometry(
     station_position_km = station_position / 1000
     subsatellite_position_km = subsatellite_position / 1000
 
-    u = np.linspace(0, 2 * np.pi, 72)
-    v = np.linspace(0, np.pi, 36)
-    x = earth_radius_km * np.outer(np.cos(u), np.sin(v))
-    y = earth_radius_km * np.outer(np.sin(u), np.sin(v))
-    z = earth_radius_km * np.outer(np.ones_like(u), np.cos(v))
-
-    ax.plot_surface(
-        x,
-        y,
-        z,
-        color=EARTH_COLOR,
-        alpha=0.35,
-        linewidth=0,
-        shade=True
-    )
+    _plot_earth(ax)
 
     ax.scatter(
         *station_position_km,
@@ -226,20 +372,9 @@ def plot_orbit_eci(
     ])
 
     earth_radius_km = EARTH_RADIUS / 1000
-    u = np.linspace(0, 2 * np.pi, 72)
-    v = np.linspace(0, np.pi, 36)
-    x = earth_radius_km * np.outer(np.cos(u), np.sin(v))
-    y = earth_radius_km * np.outer(np.sin(u), np.sin(v))
-    z = earth_radius_km * np.outer(np.ones_like(u), np.cos(v))
-
-    ax.plot_surface(
-        x,
-        y,
-        z,
-        color=EARTH_COLOR,
-        alpha=0.35,
-        linewidth=0,
-        shade=True
+    _plot_earth(
+        ax,
+        greenwich_sidereal_angle=greenwich_sidereal_angle
     )
     ax.plot(
         positions_km[:, 0],
@@ -247,7 +382,7 @@ def plot_orbit_eci(
         positions_km[:, 2],
         color=SATELLITE_COLOR,
         linestyle=":",
-        linewidth=2,
+        linewidth=2.8,
         label="Orbit path"
     )
     ax.scatter(
@@ -398,20 +533,9 @@ def animate_orbit_link_eci(
         fig = ax.figure
 
     earth_radius_km = EARTH_RADIUS / 1000
-    u = np.linspace(0, 2 * np.pi, 72)
-    v = np.linspace(0, np.pi, 36)
-    x = earth_radius_km * np.outer(np.cos(u), np.sin(v))
-    y = earth_radius_km * np.outer(np.sin(u), np.sin(v))
-    z = earth_radius_km * np.outer(np.ones_like(u), np.cos(v))
-
-    ax.plot_surface(
-        x,
-        y,
-        z,
-        color=EARTH_COLOR,
-        alpha=0.35,
-        linewidth=0,
-        shade=True
+    land_lines = _plot_earth(
+        ax,
+        greenwich_sidereal_angle=initial_greenwich_sidereal_angle
     )
     ax.plot(
         satellite_positions_km[:, 0],
@@ -419,7 +543,7 @@ def animate_orbit_link_eci(
         satellite_positions_km[:, 2],
         color=SATELLITE_COLOR,
         linestyle=":",
-        linewidth=2,
+        linewidth=2.8,
         label="Orbit path"
     )
 
@@ -476,6 +600,10 @@ def animate_orbit_link_eci(
 
     def update(frame_index):
         time = times[0] + frame_index * time_step
+        greenwich_sidereal_angle = (
+            initial_greenwich_sidereal_angle
+            + earth_rotation_rate * (time - times[0])
+        )
         satellite_position, station_position = state_positions_at_time(time)
         satellite_position_km = satellite_position / 1000
         station_position_km = station_position / 1000
@@ -511,13 +639,31 @@ def animate_orbit_link_eci(
             [station_position_km[2], satellite_position_km[2]]
         )
         link_line.set_color(link_color)
+        for land_line, outline in zip(land_lines, _load_land_outlines_deg()):
+            positions_km = _land_outline_positions_km(
+                outline,
+                greenwich_sidereal_angle=greenwich_sidereal_angle
+            )
+            land_line.set_data(
+                positions_km[:, 0],
+                positions_km[:, 1],
+            )
+            land_line.set_3d_properties(
+                positions_km[:, 2]
+            )
         status_text.set_text(
             f"Time: {time / 60:.1f} min\n"
             f"Distance: {distance_km:.1f} km\n"
             f"Elevation: {np.rad2deg(elevation):.1f} deg"
         )
 
-        return satellite_marker, station_marker, link_line, status_text
+        return (
+            satellite_marker,
+            station_marker,
+            link_line,
+            status_text,
+            *land_lines,
+        )
 
     animation = FuncAnimation(
         fig,
