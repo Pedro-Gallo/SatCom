@@ -11,9 +11,10 @@ The tool is designed to support both educational and engineering applications, a
 # Current Scope
 
 The current implementation focuses on the mathematical core for GEO satellite
-geometry, a simple 3D globe visualization, and the first transmitter-chain
-pieces of a link budget. The broader interface, orbit propagation, receiver,
-and full link-budget features are planned in the roadmap below.
+geometry, PQW/ECI/ECEF orbital coordinate transforms, a simple 3D globe
+visualization, ideal Keplerian orbit sampling, and the first transmitter-chain
+pieces of a link budget. The broader interface, receiver, pass prediction, and
+full link-budget features are planned in the roadmap below.
 
 ---
 
@@ -32,13 +33,25 @@ The implemented geometry module provides calculations related to the relative ge
 Supported configurations:
 
 - Geostationary satellites (GEO)
-- Non-geostationary satellites (LEO/MEO) *(under development)*
+- Low Earth orbit satellites (LEO) with instantaneous subsatellite position
+- Non-geostationary MEO satellites *(under development)*
 
 ---
 
 ## 🛰️ Orbital Mechanics
 
-Planned support for satellite position determination using orbital parameters:
+The orbital coordinate module provides the first building blocks for satellite
+position determination:
+
+- Rotation matrices around the x-axis and z-axis
+- PQW-to-ECI transformation
+- ECI-to-PQW inverse transformation
+- ECI-to-ECEF transformation using the GSA
+- ECEF-to-ECI inverse transformation
+- Keplerian orbit state sampling at discrete times
+- PQW and ECI position/velocity vectors
+
+Planned support using orbital parameters:
 
 - Keplerian orbital elements:
   - Semi-major axis
@@ -50,11 +63,13 @@ Planned support for satellite position determination using orbital parameters:
 
 Coordinate systems:
 
+- PQW (Perifocal)
 - ECI (Earth-Centered Inertial)
 - ECEF (Earth-Centered Earth-Fixed)
 - ENU (East-North-Up)
 
-The orbital module is not implemented yet and will allow future integration with real satellite tracking data.
+ENU transforms, perturbation models, and ground-track pass prediction are not
+implemented yet.
 
 ---
 
@@ -117,6 +132,7 @@ The project follows a modular architecture:
 .
 ├── geometry/
 │   ├── coordinates.py
+│   ├── orbital_coordinates.py
 │   ├── satellite_geometry.py
 │   └── utils.py
 │
@@ -130,6 +146,7 @@ The project follows a modular architecture:
 │       └── modulator.py
 │
 ├── models/
+│   ├── orbit.py
 │   ├── satellite.py
 │   └── ground_station.py
 │
@@ -137,10 +154,15 @@ The project follows a modular architecture:
 │   └── globe.py
 │
 ├── examples/
-│   └── plot_geo_link.py
+│   ├── animate_leo_orbit.py
+│   ├── plot_geo_link.py
+│   ├── plot_leo_orbit.py
+│   └── plot_leo_link.py
 │
 └── tests/
     ├── test_coordinates.py
+    ├── test_orbit.py
+    ├── test_orbital_coordinates.py
     ├── test_satellite_geometry.py
     └── test_transmitter.py
 ```
@@ -231,6 +253,46 @@ In headless environments, save the figure instead of opening a window:
 ```bash
 python examples/plot_geo_link.py --save /tmp/satcom_geo_link.png --no-show
 ```
+
+Render the Brasília to LEO satellite example:
+
+```bash
+python examples/plot_leo_link.py
+```
+
+In headless environments, save the figure instead of opening a window:
+
+```bash
+python examples/plot_leo_link.py --save /tmp/satcom_leo_link.png --no-show
+```
+
+Render a sampled LEO orbit in ECI:
+
+```bash
+python examples/plot_leo_orbit.py
+```
+
+In headless environments, save the figure instead of opening a window:
+
+```bash
+python examples/plot_leo_orbit.py --save /tmp/satcom_leo_orbit.png --no-show
+```
+
+Animate the LEO satellite and station link:
+
+```bash
+python examples/animate_leo_orbit.py
+```
+
+The interactive animation keeps advancing in time until the window is closed.
+
+In headless environments, save the animation as a GIF:
+
+```bash
+python examples/animate_leo_orbit.py --save /tmp/satcom_leo_orbit.gif --no-show
+```
+
+Use `--frames` to control the finite frame count when saving.
 
 ---
 
@@ -388,9 +450,14 @@ Link margin:
 
 ## Version 0.3 — Orbit Simulation
 
-- [ ] Keplerian orbit propagation
-- [ ] ECI/ECEF transformations
-- [ ] LEO satellite support
+- [x] Keplerian orbit state sampling
+- [x] PQW position and velocity calculation
+- [x] ECI position and velocity calculation
+- [x] PQW-to-ECI coordinate transformation
+- [x] ECI-to-PQW inverse transformation
+- [x] ECI-to-ECEF coordinate transformation
+- [x] ECEF-to-ECI inverse transformation
+- [x] LEO satellite support for instantaneous position
 - [ ] Satellite pass prediction
 
 ---

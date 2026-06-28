@@ -29,12 +29,29 @@ def test_geo_satellite_creation():
 
     assert sat.latitude == 0
     assert sat.is_geo
+    assert not sat.is_leo
+    assert sat.orbit_type == "GEO"
 
     assert np.isclose(
         sat.altitude,
         35786e3,
         rtol=0.01
     )
+
+
+def test_leo_satellite_creation():
+    sat = Satellite.create_leo(
+        latitude=deg(-15),
+        longitude=deg(-47),
+        altitude=500e3
+    )
+
+    assert sat.is_leo
+    assert not sat.is_geo
+    assert sat.orbit_type == "LEO"
+    assert np.isclose(sat.latitude, deg(-15))
+    assert np.isclose(sat.longitude, deg(-47))
+    assert np.isclose(sat.altitude, 500e3)
 
 
 def test_ground_station_validates_coordinate_ranges():
@@ -73,6 +90,22 @@ def test_satellite_validates_coordinate_and_altitude_ranges():
     with np.testing.assert_raises(ValueError):
         Satellite.create_geo(
             longitude=deg(181)
+        )
+
+
+def test_leo_satellite_validates_altitude_range():
+    with np.testing.assert_raises(ValueError):
+        Satellite.create_leo(
+            latitude=deg(0),
+            longitude=deg(0),
+            altitude=100e3
+        )
+
+    with np.testing.assert_raises(ValueError):
+        Satellite.create_leo(
+            latitude=deg(0),
+            longitude=deg(0),
+            altitude=2500e3
         )
 
 
@@ -128,6 +161,47 @@ def test_satellite_directly_above_station():
         deg(90),
         atol=deg(0.1)
     )
+
+
+def test_leo_satellite_directly_above_station():
+    station = GroundStation(
+        latitude=deg(-15.8),
+        longitude=deg(-47.9)
+    )
+
+    sat = Satellite.create_leo(
+        latitude=deg(-15.8),
+        longitude=deg(-47.9),
+        altitude=500e3
+    )
+
+    assert np.isclose(
+        satellite_distance(sat, station),
+        500e3,
+        atol=1e-6
+    )
+    assert np.isclose(
+        elevation_angle(sat, station),
+        deg(90),
+        atol=1e-6
+    )
+    assert is_visible(sat, station)
+
+
+def test_leo_satellite_below_horizon_when_far_away():
+    station = GroundStation(
+        latitude=deg(0),
+        longitude=deg(0)
+    )
+
+    sat = Satellite.create_leo(
+        latitude=deg(0),
+        longitude=deg(90),
+        altitude=500e3
+    )
+
+    assert elevation_angle(sat, station) < 0
+    assert not is_visible(sat, station)
 
 
 def test_washington_geo_link():
