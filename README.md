@@ -8,11 +8,20 @@ The tool is designed to support both educational and engineering applications, a
 
 ---
 
+# Current Scope
+
+The current implementation focuses on the mathematical core for GEO satellite
+geometry and the first transmitter-chain pieces of a link budget. The broader
+interface, visualization, orbit propagation, receiver, and full link-budget
+features are planned in the roadmap below.
+
+---
+
 # Features
 
 ## 🌎 Satellite Geometry Analysis
 
-The tool provides calculations related to the relative geometry between satellites and ground stations:
+The implemented geometry module provides calculations related to the relative geometry between satellites and ground stations:
 
 - Satellite-ground distance
 - Elevation angle
@@ -29,7 +38,7 @@ Supported configurations:
 
 ## 🛰️ Orbital Mechanics
 
-Support for satellite position determination using orbital parameters:
+Planned support for satellite position determination using orbital parameters:
 
 - Keplerian orbital elements:
   - Semi-major axis
@@ -45,13 +54,13 @@ Coordinate systems:
 - ECEF (Earth-Centered Earth-Fixed)
 - ENU (East-North-Up)
 
-The orbital module allows future integration with real satellite tracking data.
+The orbital module is not implemented yet and will allow future integration with real satellite tracking data.
 
 ---
 
 ## 📡 Link Budget Analysis
 
-The communication module evaluates the performance of satellite links.
+The communication module currently implements a simple transmitter chain using dB/dBW gain and loss accumulation. Full link-budget analysis is planned.
 
 Implemented parameters:
 
@@ -59,23 +68,17 @@ Implemented parameters:
 
 - Transmit power
 - Antenna gain
-- Pointing losses
-- Atmospheric losses
+- Filter losses
+- Amplifier gains
+- Modulator losses
 
-### Propagation
+Planned parameters:
 
 - Free-space path loss
 - Additional propagation losses
-
-### Receiver
-
 - Antenna gain
 - Noise temperature
 - Receiver losses
-
-Computed outputs:
-
-- EIRP
 - Received power
 - Noise power
 - C/N ratio
@@ -86,7 +89,7 @@ Computed outputs:
 
 ## 📊 Data Visualization
 
-The tool provides graphical analysis of the system:
+Planned graphical analysis:
 
 - Satellite visibility windows
 - Elevation over time
@@ -94,7 +97,7 @@ The tool provides graphical analysis of the system:
 - Ground tracks
 - Communication performance indicators
 
-Interactive visualization is supported.
+Interactive visualization is not implemented yet.
 
 ---
 
@@ -103,37 +106,27 @@ Interactive visualization is supported.
 The project follows a modular architecture:
 
 ```
-satcom_designer/
-│
-├── main.py
-│
+.
 ├── geometry/
-│   ├── coordinates.py
-│   ├── visibility.py
-│   └── orbit.py
+│   ├── satellite_geometry.py
+│   └── utils.py
 │
-├── link_budget/
+├── communications/
+│   ├── signal.py
 │   ├── transmitter.py
-│   ├── receiver.py
-│   ├── losses.py
-│   └── budget.py
+│   └── components/
+│       ├── amplifier.py
+│       ├── antenna.py
+│       ├── filter.py
+│       └── modulator.py
 │
 ├── models/
 │   ├── satellite.py
-│   ├── ground_station.py
-│   └── communication_link.py
-│
-├── interface/
-│   └── app.py
-│
-├── visualization/
-│   ├── plots.py
-│   └── maps.py
-│
-├── examples/
-│   └── sample_configurations/
+│   └── ground_station.py
 │
 └── tests/
+    ├── test_satellite_geometry.py
+    └── test_transmitter.py
 ```
 
 The separation between the mathematical core and the user interface allows the computational engine to be reused in different applications.
@@ -151,13 +144,10 @@ The separation between the mathematical core and the user interface allows the c
 | Purpose | Library |
 |-|-|
 | Numerical computation | NumPy |
-| Scientific computation | SciPy |
-| Satellite tracking | Skyfield |
-| Data processing | Pandas |
-| Visualization | Plotly |
-| Maps | Folium / Cartopy |
-| User interface | Streamlit |
-| Reports | ReportLab |
+| Testing | pytest |
+
+Planned future libraries may include SciPy, Skyfield, Pandas, Plotly,
+Folium/Cartopy, Streamlit, and ReportLab.
 
 ---
 
@@ -194,26 +184,26 @@ venv\Scripts\activate
 Install dependencies:
 
 ```bash
-pip install -r requirements.txt
+pip install numpy pytest
 ```
 
 ---
 
-# Running the Application
+# Running the Tests
 
-Start the graphical interface:
+Run the current validation suite:
 
 ```bash
-streamlit run interface/app.py
+pytest
 ```
 
-The application will open in your browser.
+The graphical application is planned but not implemented yet.
 
 ---
 
-# Example Workflow
+# Planned Example Workflow
 
-A typical analysis follows these steps:
+A future end-to-end analysis should follow these steps:
 
 ## 1. Define the Ground Station
 
@@ -322,12 +312,14 @@ Link margin:
     - [x] Slant range (distance) calculation
     - [x] Elevation angle calculation
     - [x] Azimuth angle calculation
+    - [x] Visibility check from minimum elevation angle
 
 - [x] Validation
     - [x] Unit tests with known GEO scenarios
     - [x] Washington DC ↔ GEO satellite test case
     - [x] Satellite overhead case
     - [x] Satellite below horizon case
+    - [x] Coordinate range validation tests
 ---
 
 ## Version 0.2 — Link Budget
@@ -385,6 +377,8 @@ Link margin:
 
 - Internal angle representation:
     - Radians
+    - User-facing examples may be shown in degrees, but values passed to the
+      current Python API should be converted to radians first
 
 - Internal distance representation:
     - Meters

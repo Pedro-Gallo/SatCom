@@ -12,6 +12,7 @@ from geometry.satellite_geometry import (
     central_angle,
     satellite_distance,
     elevation_angle,
+    is_visible,
     azimuth_angle,
 )
 
@@ -34,6 +35,45 @@ def test_geo_satellite_creation():
         35786e3,
         rtol=0.01
     )
+
+
+def test_ground_station_validates_coordinate_ranges():
+    GroundStation(
+        latitude=deg(-90),
+        longitude=deg(180)
+    )
+
+    with np.testing.assert_raises(ValueError):
+        GroundStation(
+            latitude=deg(91),
+            longitude=deg(0)
+        )
+
+    with np.testing.assert_raises(ValueError):
+        GroundStation(
+            latitude=deg(0),
+            longitude=deg(181)
+        )
+
+
+def test_satellite_validates_coordinate_and_altitude_ranges():
+    Satellite(
+        latitude=deg(0),
+        longitude=deg(0),
+        altitude=500e3
+    )
+
+    with np.testing.assert_raises(ValueError):
+        Satellite(
+            latitude=deg(0),
+            longitude=deg(0),
+            altitude=-1
+        )
+
+    with np.testing.assert_raises(ValueError):
+        Satellite.create_geo(
+            longitude=deg(181)
+        )
 
 
 def test_northeast_satellite():
@@ -146,6 +186,12 @@ def test_washington_geo_link():
     # Satellite should be visible
     assert elevation > deg(5)
 
+    assert is_visible(
+        satellite,
+        station,
+        minimum_elevation=deg(5)
+    )
+
 
 def test_satellite_below_horizon():
 
@@ -164,3 +210,8 @@ def test_satellite_below_horizon():
     )
 
     assert elevation < 0
+
+    assert not is_visible(
+        sat,
+        station
+    )

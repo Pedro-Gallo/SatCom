@@ -74,6 +74,17 @@ def elevation_angle(sat, station):
     return np.arcsin(sin_elevation)
 
 
+def is_visible(sat, station, minimum_elevation=0.0):
+    """
+    Checks whether the satellite is visible from the station.
+
+    Parameters:
+        minimum_elevation: minimum elevation angle in radians
+    """
+
+    return elevation_angle(sat, station) >= minimum_elevation
+
+
 def azimuth_angle(sat, station):
     """
     Computes satellite azimuth angle.
