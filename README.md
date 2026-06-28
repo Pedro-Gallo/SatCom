@@ -11,9 +11,9 @@ The tool is designed to support both educational and engineering applications, a
 # Current Scope
 
 The current implementation focuses on the mathematical core for GEO satellite
-geometry and the first transmitter-chain pieces of a link budget. The broader
-interface, visualization, orbit propagation, receiver, and full link-budget
-features are planned in the roadmap below.
+geometry, a simple 3D globe visualization, and the first transmitter-chain
+pieces of a link budget. The broader interface, orbit propagation, receiver,
+and full link-budget features are planned in the roadmap below.
 
 ---
 
@@ -89,6 +89,14 @@ Planned parameters:
 
 ## 📊 Data Visualization
 
+The current visualization module can render a 3D globe view with:
+
+- Earth as a sphere
+- Ground station position
+- Satellite position
+- Line of sight between station and satellite
+- Distance, elevation, and azimuth annotations
+
 Planned graphical analysis:
 
 - Satellite visibility windows
@@ -97,7 +105,7 @@ Planned graphical analysis:
 - Ground tracks
 - Communication performance indicators
 
-Interactive visualization is not implemented yet.
+Interactive dashboard visualization is not implemented yet.
 
 ---
 
@@ -108,6 +116,7 @@ The project follows a modular architecture:
 ```
 .
 ├── geometry/
+│   ├── coordinates.py
 │   ├── satellite_geometry.py
 │   └── utils.py
 │
@@ -124,7 +133,14 @@ The project follows a modular architecture:
 │   ├── satellite.py
 │   └── ground_station.py
 │
+├── visualization/
+│   └── globe.py
+│
+├── examples/
+│   └── plot_geo_link.py
+│
 └── tests/
+    ├── test_coordinates.py
     ├── test_satellite_geometry.py
     └── test_transmitter.py
 ```
@@ -144,6 +160,7 @@ The separation between the mathematical core and the user interface allows the c
 | Purpose | Library |
 |-|-|
 | Numerical computation | NumPy |
+| Visualization | Matplotlib |
 | Testing | pytest |
 
 Planned future libraries may include SciPy, Skyfield, Pandas, Plotly,
@@ -184,7 +201,7 @@ venv\Scripts\activate
 Install dependencies:
 
 ```bash
-pip install numpy pytest
+pip install -r requirements.txt
 ```
 
 ---
@@ -198,6 +215,22 @@ pytest
 ```
 
 The graphical application is planned but not implemented yet.
+
+---
+
+# Running the Globe Example
+
+Render the Washington DC to GEO satellite example:
+
+```bash
+python examples/plot_geo_link.py
+```
+
+In headless environments, save the figure instead of opening a window:
+
+```bash
+python examples/plot_geo_link.py --save /tmp/satcom_geo_link.png --no-show
+```
 
 ---
 
