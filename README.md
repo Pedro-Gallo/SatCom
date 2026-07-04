@@ -106,6 +106,7 @@ Implemented parameters:
 - Received power
 - C/N ratio
 - Link margin
+- Combined uplink/downlink C/N
 
 Planned parameters:
 
@@ -137,6 +138,25 @@ Interactive dashboard visualization is not implemented yet.
 
 ---
 
+# User Interface Language
+
+The future user interface should be written primarily in Portuguese, because
+the project is based on a Portuguese-language satellite communications course.
+Internal code, APIs, and engineering units remain in English for consistency
+with Python conventions, while user-facing labels, forms, plots, help text, and
+reports should use Portuguese.
+
+Planned UI language approach:
+
+- Keep computational modules language-neutral and independent from UI text
+- Store user-facing strings in a dedicated translation/resource layer
+- Use Portuguese as the default UI language
+- Keep English as an optional later translation if the project needs a broader audience
+- Prefer course terminology where possible, for example `enlace`, `orçamento de enlace`,
+  `estação terrena`, `satélite`, `ganho`, `perdas`, `potência recebida`, and `margem`
+
+---
+
 # Architecture
 
 The project follows a modular architecture:
@@ -154,8 +174,10 @@ The project follows a modular architecture:
 │   ├── transmitter.py
 │   ├── constants.py
 │   ├── propagation.py
+│   ├── radio_math.py
 │   ├── receiver.py
 │   ├── link_budget.py
+│   ├── satellite_link.py
 │   └── components/
 │       ├── amplifier.py
 │       ├── antenna.py
@@ -181,12 +203,15 @@ The project follows a modular architecture:
 │
 └── tests/
     ├── test_coordinates.py
+    ├── test_ku_tdma_example.py
     ├── test_link_budget.py
     ├── test_orbit.py
     ├── test_orbital_coordinates.py
     ├── test_propagation.py
+    ├── test_radio_math.py
     ├── test_receiver.py
     ├── test_satellite_geometry.py
+    ├── test_satellite_link.py
     └── test_transmitter.py
 ```
 
@@ -491,13 +516,14 @@ Link margin:
     - [x] Received power calculation
     - [x] Carrier-to-noise ratio (C/N)
     - [x] Link margin
+    - [x] Combined uplink/downlink C/N
 
 - [x] Validation
     - [x] GEO link budget reference case
     - [x] Comparison with expected textbook values
 
 Advanced atmospheric attenuation, rain fading, interference, intermodulation,
-and combined uplink/downlink transponder calculations remain future work.
+and detailed transponder behavior remain future work.
 
 ---
 
@@ -518,6 +544,8 @@ and combined uplink/downlink transponder calculations remain future work.
 ## Version 0.4 — User Interface
 
 - [ ] Interactive dashboard
+- [ ] Portuguese-first user interface
+- [ ] Dedicated user-facing text/translation layer
 - [ ] Input validation
 - [ ] Result visualization
 - [ ] Export reports

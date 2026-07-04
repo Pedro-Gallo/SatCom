@@ -1,43 +1,35 @@
 import argparse
-import math
+from dataclasses import dataclass
 import os
 import sys
 
 # Look up one directory level to find the project root
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from communications.constants import SPEED_OF_LIGHT
-from communications.link_budget import calculate_link_budget
+from communications.radio_math import (
+    parabolic_antenna_gain_dbi,
+    watts_to_dbw,
+)
 from communications.receiver import Receiver
+from communications.satellite_link import (
+    PathLosses,
+    SatelliteLinkResult,
+    calculate_satellite_link,
+)
 
 
-def db_to_linear(value_db):
-    return 10 ** (value_db / 10)
-
-
-def linear_to_db(value):
-    return 10 * math.log10(value)
-
-
-def watts_to_dbw(power_w):
-    return 10 * math.log10(power_w)
-
-
-def parabolic_antenna_gain_dbi(
-    diameter_m,
-    efficiency,
-    frequency_hz,
-):
-    wavelength_m = SPEED_OF_LIGHT / frequency_hz
-    gain_linear = efficiency * (math.pi * diameter_m / wavelength_m) ** 2
-
-    return linear_to_db(gain_linear)
-
-
-def combine_cn_db(*cn_values_db):
-    inverse_total = sum(1 / db_to_linear(cn_db) for cn_db in cn_values_db)
-
-    return linear_to_db(1 / inverse_total)
+@dataclass(frozen=True)
+class KuTdmaExampleResult:
+    uplink_frequency_hz: float
+    downlink_frequency_hz: float
+    gross_bit_rate_bps: float
+    bandwidth_hz: float
+    distance_m: float
+    uplink_ground_gain_dbi: float
+    downlink_ground_gain_dbi: float
+    input_backoff_db: float
+    output_backoff_db: float
+    link: SatelliteLinkResult
 
 
 def print_link(name, result):
@@ -51,18 +43,7 @@ def print_link(name, result):
     print(f"  C/N: {result.cn_db:.2f} dB")
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Compute the Ku-band TDMA example from the class slides."
-    )
-    parser.add_argument(
-        "--input-backoff-db",
-        type=float,
-        default=0.0,
-        help="Transponder TWTA input back-off in dB.",
-    )
-    args = parser.parse_args()
-
+def calculate_ku_tdma_example(input_backoff_db=0.0):
     uplink_frequency_hz = 14.25e9
     downlink_frequency_hz = 11.95e9
     gross_bit_rate_bps = 60e6
@@ -71,7 +52,7 @@ def main():
 
     satellite_g_over_t_db_per_k = 1.6
     transponder_saturation_eirp_dbw = 44.0
-    output_backoff_db = 0.1 * args.input_backoff_db
+    output_backoff_db = 0.1 * input_backoff_db
 
     earth_station_diameter_m = 7.0
     earth_station_efficiency = 0.50
@@ -104,40 +85,65 @@ def main():
         system_noise_temperature_k=ground_receiver_temperature_k,
     )
 
-    uplink = calculate_link_budget(
-        eirp_dbw=uplink_eirp_dbw,
-        distance_m=distance_m,
-        frequency_hz=uplink_frequency_hz,
+    link = calculate_satellite_link(
+        uplink_eirp_dbw=uplink_eirp_dbw,
+        downlink_eirp_dbw=transponder_saturation_eirp_dbw - output_backoff_db,
+        uplink_distance_m=distance_m,
+        downlink_distance_m=distance_m,
+        uplink_frequency_hz=uplink_frequency_hz,
+        downlink_frequency_hz=downlink_frequency_hz,
         bandwidth_hz=bandwidth_hz,
-        receiver=satellite_receiver,
-        miscellaneous_loss_db=extra_losses_db,
+        satellite_receiver=satellite_receiver,
+        ground_receiver=ground_receiver,
+        uplink_losses=PathLosses(miscellaneous_loss_db=extra_losses_db),
+        downlink_losses=PathLosses(miscellaneous_loss_db=extra_losses_db),
     )
-    downlink = calculate_link_budget(
-        eirp_dbw=transponder_saturation_eirp_dbw - output_backoff_db,
-        distance_m=distance_m,
-        frequency_hz=downlink_frequency_hz,
+
+    return KuTdmaExampleResult(
+        uplink_frequency_hz=uplink_frequency_hz,
+        downlink_frequency_hz=downlink_frequency_hz,
+        gross_bit_rate_bps=gross_bit_rate_bps,
         bandwidth_hz=bandwidth_hz,
-        receiver=ground_receiver,
-        miscellaneous_loss_db=extra_losses_db,
+        distance_m=distance_m,
+        uplink_ground_gain_dbi=uplink_ground_gain_dbi,
+        downlink_ground_gain_dbi=downlink_ground_gain_dbi,
+        input_backoff_db=input_backoff_db,
+        output_backoff_db=output_backoff_db,
+        link=link,
     )
-    total_cn_db = combine_cn_db(uplink.cn_db, downlink.cn_db)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Compute the Ku-band TDMA example from the class slides."
+    )
+    parser.add_argument(
+        "--input-backoff-db",
+        type=float,
+        default=0.0,
+        help="Transponder TWTA input back-off in dB.",
+    )
+    args = parser.parse_args()
+    result = calculate_ku_tdma_example(
+        input_backoff_db=args.input_backoff_db,
+    )
 
     print("Ku-band TDMA satellite link example")
-    print(f"Uplink frequency: {uplink_frequency_hz / 1e9:.2f} GHz")
-    print(f"Downlink frequency: {downlink_frequency_hz / 1e9:.2f} GHz")
-    print(f"Gross bit rate: {gross_bit_rate_bps / 1e6:.2f} Mbps")
-    print(f"Noise bandwidth: {bandwidth_hz / 1e6:.2f} MHz")
-    print(f"Distance: {distance_m / 1e3:.2f} km")
-    print(f"Ground TX antenna gain: {uplink_ground_gain_dbi:.2f} dBi")
-    print(f"Ground RX antenna gain: {downlink_ground_gain_dbi:.2f} dBi")
-    print(f"Input back-off: {args.input_backoff_db:.2f} dB")
-    print(f"Output back-off: {output_backoff_db:.2f} dB")
+    print(f"Uplink frequency: {result.uplink_frequency_hz / 1e9:.2f} GHz")
+    print(f"Downlink frequency: {result.downlink_frequency_hz / 1e9:.2f} GHz")
+    print(f"Gross bit rate: {result.gross_bit_rate_bps / 1e6:.2f} Mbps")
+    print(f"Noise bandwidth: {result.bandwidth_hz / 1e6:.2f} MHz")
+    print(f"Distance: {result.distance_m / 1e3:.2f} km")
+    print(f"Ground TX antenna gain: {result.uplink_ground_gain_dbi:.2f} dBi")
+    print(f"Ground RX antenna gain: {result.downlink_ground_gain_dbi:.2f} dBi")
+    print(f"Input back-off: {result.input_backoff_db:.2f} dB")
+    print(f"Output back-off: {result.output_backoff_db:.2f} dB")
     print()
-    print_link("Uplink", uplink)
+    print_link("Uplink", result.link.uplink)
     print()
-    print_link("Downlink", downlink)
+    print_link("Downlink", result.link.downlink)
     print()
-    print(f"Total C/N: {total_cn_db:.2f} dB")
+    print(f"Total C/N: {result.link.total_cn_db:.2f} dB")
 
 
 if __name__ == "__main__":
