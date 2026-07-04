@@ -12,9 +12,10 @@ The tool is designed to support both educational and engineering applications, a
 
 The current implementation focuses on the mathematical core for GEO satellite
 geometry, PQW/ECI/ECEF orbital coordinate transforms, a simple 3D globe
-visualization, ideal Keplerian orbit sampling, and the first complete one-way
-thermal-noise link budget. The broader interface, pass prediction, and advanced
-propagation models are planned in the roadmap below.
+visualization, ideal Keplerian orbit sampling, the first complete one-way
+thermal-noise link budget, and a reusable constellation simulation layer. The
+broader interface, pass prediction, and advanced propagation models are planned
+in the roadmap below.
 
 ---
 
@@ -70,6 +71,23 @@ Coordinate systems:
 
 ENU transforms, perturbation models, and ground-track pass prediction are not
 implemented yet.
+
+---
+
+## 🛰️ Constellation Simulation
+
+The simulation module provides reusable scenario objects and time-varying link
+selection:
+
+- Multiple satellites and multiple ground stations
+- Deterministic example constellations
+- Seeded random constellations and ground networks
+- Closest visible ground-station selection for a tracked satellite
+- Per-sample telemetry with distance, elevation, visibility, station selection,
+  and optional C/N
+
+The current target scale is small educational scenarios with 1-30 satellites and
+1-30 ground stations.
 
 ---
 
@@ -133,8 +151,11 @@ Planned graphical analysis:
 - Link margin variations
 - Ground tracks
 - Communication performance indicators
+- Constellation link tracking
+- Elevation and C/N variation over time
 
-Interactive dashboard visualization is not implemented yet.
+A first Portuguese Streamlit dashboard scaffold is available for scenario and
+link-budget exploration.
 
 ---
 
@@ -184,25 +205,39 @@ The project follows a modular architecture:
 │       ├── filter.py
 │       └── modulator.py
 │
+├── simulation/
+│   ├── __init__.py
+│   ├── scenario.py
+│   └── link_selection.py
+│
 ├── models/
 │   ├── orbit.py
 │   ├── satellite.py
 │   └── ground_station.py
 │
+├── app/
+│   ├── __init__.py
+│   ├── strings.py
+│   └── streamlit_app.py
+│
 ├── visualization/
 │   └── globe.py
 │
 ├── examples/
+│   ├── animate_constellation_link.py
+│   ├── animate_elliptical_orbit.py
 │   ├── animate_geo_orbit.py
 │   ├── animate_leo_orbit.py
 │   ├── link_budget_ku_tdma.py
 │   ├── link_budget_geo.py
+│   ├── plot_elliptical_orbit.py
 │   ├── plot_geo_link.py
 │   ├── plot_leo_orbit.py
 │   └── plot_leo_link.py
 │
 └── tests/
     ├── test_coordinates.py
+    ├── test_constellation_examples.py
     ├── test_ku_tdma_example.py
     ├── test_link_budget.py
     ├── test_orbit.py
@@ -212,6 +247,8 @@ The project follows a modular architecture:
     ├── test_receiver.py
     ├── test_satellite_geometry.py
     ├── test_satellite_link.py
+    ├── test_simulation_links.py
+    ├── test_simulation_scenario.py
     └── test_transmitter.py
 ```
 
@@ -231,10 +268,11 @@ The separation between the mathematical core and the user interface allows the c
 |-|-|
 | Numerical computation | NumPy |
 | Visualization | Matplotlib |
+| Interactive dashboard | Streamlit |
 | Testing | pytest |
 
 Planned future libraries may include SciPy, Skyfield, Pandas, Plotly,
-Folium/Cartopy, Streamlit, and ReportLab.
+Folium/Cartopy, and ReportLab.
 
 ---
 
@@ -364,6 +402,36 @@ Run the Ku-band TDMA class-slide link-budget example:
 
 ```bash
 python examples/link_budget_ku_tdma.py
+```
+
+Animate a deterministic constellation and the closest visible station link:
+
+```bash
+python examples/animate_constellation_link.py
+```
+
+In headless environments, save the animation as a GIF:
+
+```bash
+python examples/animate_constellation_link.py --save /tmp/satcom_constellation.gif --no-show
+```
+
+Plot an elliptical orbit:
+
+```bash
+python examples/plot_elliptical_orbit.py
+```
+
+Animate an elliptical orbit link:
+
+```bash
+python examples/animate_elliptical_orbit.py
+```
+
+Run the Portuguese Streamlit dashboard:
+
+```bash
+streamlit run app/streamlit_app.py
 ```
 
 ---
@@ -537,18 +605,40 @@ and detailed transponder behavior remain future work.
 - [x] ECI-to-ECEF coordinate transformation
 - [x] ECEF-to-ECI inverse transformation
 - [x] LEO satellite support for instantaneous position
+- [x] Elliptical orbit static example
+- [x] Elliptical orbit animation example
 - [ ] Satellite pass prediction
 
 ---
 
-## Version 0.4 — User Interface
+## Version 0.4 — Constellation Simulation ✅
 
-- [ ] Interactive dashboard
-- [ ] Portuguese-first user interface
-- [ ] Dedicated user-facing text/translation layer
-- [ ] Input validation
-- [ ] Result visualization
+- [x] Reusable constellation and ground-network models
+- [x] Deterministic scenario builder
+- [x] Seeded random constellation builder
+- [x] Seeded random ground-network builder
+- [x] Closest visible station selection for a tracked satellite
+- [x] Time-varying telemetry with distance and elevation
+- [x] Optional C/N telemetry from link-budget inputs
+- [x] Constellation animation with elevation and C/N plots
+
+Detailed routing, handoff policies, and TLE-based constellations remain future
+work.
+
+---
+
+## Version 0.5 — User Interface
+
+- [x] Portuguese-first Streamlit dashboard scaffold
+- [x] Dedicated user-facing text resource module
+- [x] Scenario controls for fixed and random examples
+- [x] Basic link-budget controls
+- [x] Result table and telemetry plots
+- [ ] Interactive animation embedded in the dashboard
+- [ ] Full input validation and user guidance
 - [ ] Export reports
+
+See `docs/roadmap.md` for the current staged implementation plan.
 
 ---
 

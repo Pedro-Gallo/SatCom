@@ -28,6 +28,8 @@ SATELLITE_COLOR = "tab:orange"
 SUBSATELLITE_COLOR = "tab:purple"
 VISIBLE_LINK_COLOR = "tab:green"
 BLOCKED_LINK_COLOR = "tab:red"
+TRACKED_SATELLITE_COLOR = "tab:red"
+CONSTELLATION_COLOR = "0.35"
 
 COARSE_LAND_OUTLINES_DEG = [
     [
@@ -679,3 +681,263 @@ def animate_orbit_link_eci(
         plt.show()
 
     return fig, ax, animation
+
+
+def animate_constellation_links(
+    samples,
+    show=True,
+    interval=180,
+    frame_count=None,
+    title="Constellation Link Animation",
+):
+    """
+    Animates a tracked satellite choosing the closest visible ground station.
+
+    Parameters:
+        samples: sequence returned by simulate_tracked_satellite_links
+        show: whether to call matplotlib.pyplot.show()
+        interval: delay between frames in milliseconds
+        frame_count: finite frame count for saved animations; None runs forever
+        title: plot title
+
+    Returns:
+        (figure, axes, animation)
+    """
+
+    if not samples:
+        raise ValueError("samples must not be empty")
+
+    os.environ.setdefault("MPLCONFIGDIR", "/tmp/satcom-matplotlib")
+    os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+
+    import matplotlib.pyplot as plt
+    from matplotlib.animation import FuncAnimation
+
+    sample_count = len(samples)
+    time_minutes = np.array([
+        sample.time / 60
+        for sample in samples
+    ])
+    elevation_deg = np.array([
+        np.rad2deg(sample.elevation_rad)
+        if sample.elevation_rad is not None
+        else np.nan
+        for sample in samples
+    ])
+    cn_db = np.array([
+        sample.cn_db if sample.cn_db is not None else np.nan
+        for sample in samples
+    ])
+    has_cn = not np.all(np.isnan(cn_db))
+
+    first_sample = samples[0]
+    satellite_names = list(first_sample.satellite_positions_eci.keys())
+    station_names = list(first_sample.station_positions_eci.keys())
+    tracked_name = first_sample.tracked_satellite_name
+    other_satellite_names = [
+        name for name in satellite_names
+        if name != tracked_name
+    ]
+
+    fig = plt.figure(figsize=(12, 8))
+    grid = fig.add_gridspec(2, 2, height_ratios=[3.0, 1.1])
+    ax = fig.add_subplot(grid[0, :], projection="3d")
+    elevation_ax = fig.add_subplot(grid[1, 0])
+    cn_ax = fig.add_subplot(grid[1, 1])
+
+    _plot_earth(ax)
+
+    def positions_km(position_map, names):
+        return np.array([
+            position_map[name] / 1000
+            for name in names
+        ])
+
+    initial_other_satellites_km = positions_km(
+        first_sample.satellite_positions_eci,
+        other_satellite_names,
+    ) if other_satellite_names else np.empty((0, 3))
+    initial_tracked_satellite_km = (
+        first_sample.satellite_positions_eci[tracked_name] / 1000
+    )
+    initial_stations_km = positions_km(
+        first_sample.station_positions_eci,
+        station_names,
+    )
+
+    if len(initial_other_satellites_km) > 0:
+        satellite_markers = ax.scatter(
+            initial_other_satellites_km[:, 0],
+            initial_other_satellites_km[:, 1],
+            initial_other_satellites_km[:, 2],
+            color=CONSTELLATION_COLOR,
+            s=28,
+            label="Satellites",
+        )
+    else:
+        satellite_markers = ax.scatter([], [], [], color=CONSTELLATION_COLOR)
+
+    tracked_marker = ax.scatter(
+        *initial_tracked_satellite_km,
+        color=TRACKED_SATELLITE_COLOR,
+        s=70,
+        label="Tracked satellite",
+    )
+    station_markers = ax.scatter(
+        initial_stations_km[:, 0],
+        initial_stations_km[:, 1],
+        initial_stations_km[:, 2],
+        color=GROUND_STATION_COLOR,
+        s=38,
+        label="Ground stations",
+    )
+    link_line, = ax.plot([], [], [], color=VISIBLE_LINK_COLOR, linewidth=2.3)
+    status_text = ax.text2D(
+        -0.08,
+        0.78,
+        "",
+        transform=ax.transAxes,
+        bbox={
+            "boxstyle": "round,pad=0.35",
+            "facecolor": "white",
+            "edgecolor": "0.8",
+            "alpha": 0.85,
+        },
+    )
+
+    all_positions_km = []
+    for sample in samples:
+        all_positions_km.extend(position / 1000 for position in sample.satellite_positions_eci.values())
+        all_positions_km.extend(position / 1000 for position in sample.station_positions_eci.values())
+    all_positions_km = np.array(all_positions_km)
+    limit = max(
+        EARTH_RADIUS / 1000 * 1.1,
+        np.max(np.linalg.norm(all_positions_km, axis=1)) * 1.05,
+    )
+    _set_equal_axes(ax, limit)
+    ax.view_init(elev=24, azim=-58)
+    ax.set_title(title)
+    ax.set_xlabel("x ECI (km)")
+    ax.set_ylabel("y ECI (km)")
+    ax.set_zlabel("z ECI (km)")
+    ax.legend(
+        loc="upper left",
+        bbox_to_anchor=(-0.08, 1.0),
+        fontsize=9,
+        borderaxespad=0,
+    )
+
+    elevation_ax.plot(time_minutes, elevation_deg, color=VISIBLE_LINK_COLOR)
+    elevation_time_line = elevation_ax.axvline(
+        time_minutes[0],
+        color="0.25",
+        linewidth=1,
+    )
+    elevation_ax.set_xlabel("time (min)")
+    elevation_ax.set_ylabel("elevation (deg)")
+    elevation_ax.set_title("Elevation")
+    elevation_ax.grid(True, alpha=0.3)
+
+    if has_cn:
+        cn_ax.plot(time_minutes, cn_db, color=SATELLITE_COLOR)
+    cn_time_line = cn_ax.axvline(
+        time_minutes[0],
+        color="0.25",
+        linewidth=1,
+    )
+    cn_ax.set_xlabel("time (min)")
+    cn_ax.set_ylabel("C/N (dB)")
+    cn_ax.set_title("C/N")
+    cn_ax.grid(True, alpha=0.3)
+
+    def update(frame_index):
+        sample = samples[frame_index % sample_count]
+        other_satellites_km = positions_km(
+            sample.satellite_positions_eci,
+            other_satellite_names,
+        ) if other_satellite_names else np.empty((0, 3))
+        tracked_satellite_km = (
+            sample.satellite_positions_eci[tracked_name] / 1000
+        )
+        stations_km = positions_km(sample.station_positions_eci, station_names)
+
+        satellite_markers._offsets3d = (
+            other_satellites_km[:, 0] if len(other_satellites_km) else [],
+            other_satellites_km[:, 1] if len(other_satellites_km) else [],
+            other_satellites_km[:, 2] if len(other_satellites_km) else [],
+        )
+        tracked_marker._offsets3d = (
+            [tracked_satellite_km[0]],
+            [tracked_satellite_km[1]],
+            [tracked_satellite_km[2]],
+        )
+        station_markers._offsets3d = (
+            stations_km[:, 0],
+            stations_km[:, 1],
+            stations_km[:, 2],
+        )
+
+        if sample.visible and sample.selected_station_name is not None:
+            selected_station_km = (
+                sample.station_positions_eci[sample.selected_station_name] / 1000
+            )
+            link_line.set_data(
+                [selected_station_km[0], tracked_satellite_km[0]],
+                [selected_station_km[1], tracked_satellite_km[1]],
+            )
+            link_line.set_3d_properties(
+                [selected_station_km[2], tracked_satellite_km[2]]
+            )
+            link_line.set_color(VISIBLE_LINK_COLOR)
+            elevation_text = f"{np.rad2deg(sample.elevation_rad):.1f} deg"
+            distance_text = f"{sample.distance_m / 1000:.1f} km"
+            cn_text = (
+                f"{sample.cn_db:.1f} dB"
+                if sample.cn_db is not None
+                else "N/A"
+            )
+            selected_text = sample.selected_station_name
+        else:
+            link_line.set_data([], [])
+            link_line.set_3d_properties([])
+            elevation_text = "N/A"
+            distance_text = "N/A"
+            cn_text = "N/A"
+            selected_text = "No visible station"
+
+        status_text.set_text(
+            f"Time: {sample.time / 60:.1f} min\n"
+            f"Tracked: {tracked_name}\n"
+            f"Station: {selected_text}\n"
+            f"Distance: {distance_text}\n"
+            f"Elevation: {elevation_text}\n"
+            f"C/N: {cn_text}"
+        )
+        elevation_time_line.set_xdata([sample.time / 60, sample.time / 60])
+        cn_time_line.set_xdata([sample.time / 60, sample.time / 60])
+
+        return (
+            satellite_markers,
+            tracked_marker,
+            station_markers,
+            link_line,
+            status_text,
+            elevation_time_line,
+            cn_time_line,
+        )
+
+    animation = FuncAnimation(
+        fig,
+        update,
+        frames=frame_count,
+        interval=interval,
+        blit=False,
+        cache_frame_data=False,
+    )
+    update(0)
+    fig.tight_layout()
+
+    if show:
+        plt.show()
+
+    return fig, (ax, elevation_ax, cn_ax), animation

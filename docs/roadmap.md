@@ -1,0 +1,42 @@
+# SatCom Designer Roadmap
+
+This roadmap keeps the computational engine independent from visualization and
+the future user interface.
+
+## 1. Core Simulation Layer
+
+- Model many satellites and many ground stations in a reusable `simulation/`
+  package.
+- Build deterministic examples and seeded random scenarios for demos.
+- Keep random generation bounded to 1-30 satellites and 1-30 ground stations.
+
+## 2. Time-Varying Links
+
+- Sample all satellites and stations over time in ECI.
+- Track one selected satellite.
+- Select the closest visible ground station by slant range.
+- Return structured telemetry with time, visibility, distance, elevation,
+  selected station, and optional C/N.
+
+## 3. Visualization
+
+- Animate constellations with fixed colors for satellites, ground stations, and
+  active links.
+- Plot elevation over time.
+- Plot C/N over time when link-budget inputs are available.
+- Add examples for constellation tracking and elliptical orbits.
+
+## 4. Portuguese UI
+
+- Build the dashboard in Portuguese first.
+- Keep user-facing strings in a dedicated resource module.
+- Use Streamlit for forms, tables, and quick analysis views.
+- Keep internal APIs and units in English for Python consistency.
+
+## Future Work
+
+- TLE ingestion and real satellite tracking.
+- Ground-track pass prediction.
+- More detailed propagation losses, rain fading, and interference.
+- More advanced constellation handoff policies.
+- Report export in Portuguese.
