@@ -12,9 +12,9 @@ The tool is designed to support both educational and engineering applications, a
 
 The current implementation focuses on the mathematical core for GEO satellite
 geometry, PQW/ECI/ECEF orbital coordinate transforms, a simple 3D globe
-visualization, ideal Keplerian orbit sampling, and the first transmitter-chain
-pieces of a link budget. The broader interface, receiver, pass prediction, and
-full link-budget features are planned in the roadmap below.
+visualization, ideal Keplerian orbit sampling, and the first complete one-way
+thermal-noise link budget. The broader interface, pass prediction, and advanced
+propagation models are planned in the roadmap below.
 
 ---
 
@@ -75,7 +75,8 @@ implemented yet.
 
 ## 📡 Link Budget Analysis
 
-The communication module currently implements a simple transmitter chain using dB/dBW gain and loss accumulation. Full link-budget analysis is planned.
+The communication module implements a simple transmitter chain using dB/dBW
+gain and loss accumulation, plus a one-way clear-sky link-budget calculator.
 
 Implemented parameters:
 
@@ -87,18 +88,30 @@ Implemented parameters:
 - Amplifier gains
 - Modulator losses
 
-Planned parameters:
+### Propagation
 
-- Free-space path loss
-- Additional propagation losses
+- Free-space path loss (FSPL)
+- Scalar atmospheric, polarization, pointing, and miscellaneous losses
+
+### Receiver
+
 - Antenna gain
-- Noise temperature
 - Receiver losses
+- System noise temperature
+- Noise power calculation
+- G/T performance
+
+### Link Performance
+
 - Received power
-- Noise power
 - C/N ratio
 - Link margin
-- G/T performance
+
+Planned parameters:
+
+- Physical atmospheric attenuation models
+- Rain fading
+- Interference and intermodulation
 
 ---
 
@@ -139,6 +152,10 @@ The project follows a modular architecture:
 ├── communications/
 │   ├── signal.py
 │   ├── transmitter.py
+│   ├── constants.py
+│   ├── propagation.py
+│   ├── receiver.py
+│   ├── link_budget.py
 │   └── components/
 │       ├── amplifier.py
 │       ├── antenna.py
@@ -156,14 +173,19 @@ The project follows a modular architecture:
 ├── examples/
 │   ├── animate_geo_orbit.py
 │   ├── animate_leo_orbit.py
+│   ├── link_budget_ku_tdma.py
+│   ├── link_budget_geo.py
 │   ├── plot_geo_link.py
 │   ├── plot_leo_orbit.py
 │   └── plot_leo_link.py
 │
 └── tests/
     ├── test_coordinates.py
+    ├── test_link_budget.py
     ├── test_orbit.py
     ├── test_orbital_coordinates.py
+    ├── test_propagation.py
+    ├── test_receiver.py
     ├── test_satellite_geometry.py
     └── test_transmitter.py
 ```
@@ -307,6 +329,18 @@ In headless environments, save the animation as a GIF:
 python examples/animate_geo_orbit.py --save /tmp/satcom_geo_orbit.gif --no-show
 ```
 
+Run the Washington DC to GEO 134 W link-budget example:
+
+```bash
+python examples/link_budget_geo.py
+```
+
+Run the Ku-band TDMA class-slide link-budget example:
+
+```bash
+python examples/link_budget_ku_tdma.py
+```
+
 ---
 
 # Planned Example Workflow
@@ -430,9 +464,9 @@ Link margin:
     - [x] Coordinate range validation tests
 ---
 
-## Version 0.2 — Link Budget
+## Version 0.2 — Link Budget ✅
 
-- [ ] Transmitter chain
+- [x] Transmitter chain
     - [x] Signal power representation (dBW)
     - [x] Filter losses
     - [x] Amplifier gains
@@ -440,24 +474,30 @@ Link margin:
     - [x] Antenna gain
     - [x] EIRP calculation
 
-- [ ] Propagation losses
-    - [ ] Free-space path loss (FSPL)
-    - [ ] Atmospheric losses
-    - [ ] Polarization losses
+- [x] Propagation losses
+    - [x] Free-space path loss (FSPL)
+    - [x] Atmospheric losses as scalar optional losses
+    - [x] Polarization losses as scalar optional losses
+    - [x] Pointing and miscellaneous scalar optional losses
 
-- [ ] Receiver chain
-    - [ ] Antenna gain
-    - [ ] System noise temperature
-    - [ ] Noise power calculation
+- [x] Receiver chain
+    - [x] Antenna gain
+    - [x] Receiver losses
+    - [x] System noise temperature
+    - [x] Noise power calculation
+    - [x] G/T performance
 
-- [ ] Link performance
-    - [ ] Received power calculation
-    - [ ] Carrier-to-noise ratio (C/N)
-    - [ ] Link margin
+- [x] Link performance
+    - [x] Received power calculation
+    - [x] Carrier-to-noise ratio (C/N)
+    - [x] Link margin
 
-- [ ] Validation
-    - [ ] GEO link budget reference case
-    - [ ] Comparison with expected textbook values
+- [x] Validation
+    - [x] GEO link budget reference case
+    - [x] Comparison with expected textbook values
+
+Advanced atmospheric attenuation, rain fading, interference, intermodulation,
+and combined uplink/downlink transponder calculations remain future work.
 
 ---
 
