@@ -28,9 +28,10 @@ the future user interface.
 
 ## 4. Portuguese UI
 
-- Build the dashboard in Portuguese first.
+- Build the Tkinter input UI in Portuguese first.
 - Keep user-facing strings in a dedicated resource module.
-- Use Streamlit for forms, tables, and quick analysis views.
+- Use Tkinter for parameter forms and Matplotlib for globe animation and
+  telemetry plots.
 - Keep internal APIs and units in English for Python consistency.
 
 ## Future Work

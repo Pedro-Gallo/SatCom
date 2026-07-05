@@ -154,8 +154,9 @@ Planned graphical analysis:
 - Constellation link tracking
 - Elevation and C/N variation over time
 
-A first Portuguese Streamlit dashboard scaffold is available for scenario and
-link-budget exploration.
+A first Portuguese Tkinter input window is available for scenario and
+link-budget setup. Matplotlib remains responsible for the globe, plots, and
+animation results.
 
 ---
 
@@ -215,10 +216,10 @@ The project follows a modular architecture:
 │   ├── satellite.py
 │   └── ground_station.py
 │
-├── app/
+├── ui/
 │   ├── __init__.py
 │   ├── strings.py
-│   └── streamlit_app.py
+│   └── tkinter_app.py
 │
 ├── visualization/
 │   └── globe.py
@@ -233,6 +234,7 @@ The project follows a modular architecture:
 │   ├── plot_elliptical_orbit.py
 │   ├── plot_geo_link.py
 │   ├── plot_leo_orbit.py
+│   ├── run_tkinter_ui.py
 │   └── plot_leo_link.py
 │
 └── tests/
@@ -240,6 +242,7 @@ The project follows a modular architecture:
     ├── test_constellation_examples.py
     ├── test_ku_tdma_example.py
     ├── test_link_budget.py
+    ├── test_tkinter_ui.py
     ├── test_orbit.py
     ├── test_orbital_coordinates.py
     ├── test_propagation.py
@@ -267,8 +270,8 @@ The separation between the mathematical core and the user interface allows the c
 | Purpose | Library |
 |-|-|
 | Numerical computation | NumPy |
-| Visualization | Matplotlib |
-| Interactive dashboard | Streamlit |
+| Input UI | Tkinter |
+| Visualization and animation | Matplotlib |
 | Testing | pytest |
 
 Planned future libraries may include SciPy, Skyfield, Pandas, Plotly,
@@ -322,7 +325,7 @@ Run the current validation suite:
 pytest
 ```
 
-The graphical application is planned but not implemented yet.
+The Portuguese Tkinter UI can be launched with `python examples/run_tkinter_ui.py`.
 
 ---
 
@@ -428,10 +431,10 @@ Animate an elliptical orbit link:
 python examples/animate_elliptical_orbit.py
 ```
 
-Run the Portuguese Streamlit dashboard:
+Run the Portuguese Tkinter input UI:
 
 ```bash
-streamlit run app/streamlit_app.py
+python examples/run_tkinter_ui.py
 ```
 
 ---
@@ -629,12 +632,12 @@ work.
 
 ## Version 0.5 — User Interface
 
-- [x] Portuguese-first Streamlit dashboard scaffold
+- [x] Portuguese-first Tkinter input UI scaffold
 - [x] Dedicated user-facing text resource module
 - [x] Scenario controls for fixed and random examples
 - [x] Basic link-budget controls
-- [x] Result table and telemetry plots
-- [ ] Interactive animation embedded in the dashboard
+- [x] Matplotlib constellation animation launched from the UI
+- [x] Elevation and C/N telemetry plots
 - [ ] Full input validation and user guidance
 - [ ] Export reports
 
