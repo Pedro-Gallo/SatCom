@@ -77,7 +77,7 @@ def build_example_constellation() -> Constellation:
         SimulatedSatellite(
             name="SAT-1",
             orbit=KeplerianOrbit(
-                semi_major_axis=EARTH_RADIUS + 550e3,
+                semi_major_axis=EARTH_RADIUS + 900e3,
                 eccentricity=0.001,
                 inclination=_deg(53.0),
                 raan=_deg(25.0),
@@ -115,6 +115,76 @@ def build_example_constellation() -> Constellation:
 def build_example_ground_network() -> GroundNetwork:
     stations = (
         SimulatedGroundStation(
+            name="Cairo",
+            ground_station=GroundStation(
+                latitude=_deg(30.0),
+                longitude=_deg(31.0),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Dubai",
+            ground_station=GroundStation(
+                latitude=_deg(25.2),
+                longitude=_deg(55.3),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Almaty",
+            ground_station=GroundStation(
+                latitude=_deg(43.2),
+                longitude=_deg(76.9),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Shanghai",
+            ground_station=GroundStation(
+                latitude=_deg(31.2),
+                longitude=_deg(121.5),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Tokyo",
+            ground_station=GroundStation(
+                latitude=_deg(35.7),
+                longitude=_deg(139.7),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Honolulu",
+            ground_station=GroundStation(
+                latitude=_deg(21.3),
+                longitude=_deg(-157.8),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Tahiti",
+            ground_station=GroundStation(
+                latitude=_deg(-17.6),
+                longitude=_deg(-149.6),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Santiago",
+            ground_station=GroundStation(
+                latitude=_deg(-33.4),
+                longitude=_deg(-70.7),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Recife",
+            ground_station=GroundStation(
+                latitude=_deg(-8.1),
+                longitude=_deg(-34.9),
+            ),
+        ),
+        SimulatedGroundStation(
+            name="Lisboa",
+            ground_station=GroundStation(
+                latitude=_deg(38.7),
+                longitude=_deg(-9.1),
+            ),
+        ),
+        SimulatedGroundStation(
             name="Brasilia",
             ground_station=GroundStation(
                 latitude=_deg(-15.8),
@@ -126,20 +196,6 @@ def build_example_ground_network() -> GroundNetwork:
             ground_station=GroundStation(
                 latitude=_deg(38.9),
                 longitude=_deg(-77.0),
-            ),
-        ),
-        SimulatedGroundStation(
-            name="Lisboa",
-            ground_station=GroundStation(
-                latitude=_deg(38.7),
-                longitude=_deg(-9.1),
-            ),
-        ),
-        SimulatedGroundStation(
-            name="Tokyo",
-            ground_station=GroundStation(
-                latitude=_deg(35.7),
-                longitude=_deg(139.7),
             ),
         ),
     )

@@ -23,13 +23,13 @@ EARTH_COLOR = "lightskyblue"
 EARTH_ALPHA = 0.58
 LAND_OUTLINE_COLOR = "darkseagreen"
 LAND_OUTLINE_ALPHA = 0.95
-GROUND_STATION_COLOR = "tab:blue"
+GROUND_STATION_COLOR = "tab:red"
 SATELLITE_COLOR = "tab:orange"
 SUBSATELLITE_COLOR = "tab:purple"
 VISIBLE_LINK_COLOR = "tab:green"
 BLOCKED_LINK_COLOR = "tab:red"
-TRACKED_SATELLITE_COLOR = "tab:red"
-CONSTELLATION_COLOR = "0.35"
+TRACKED_SATELLITE_COLOR = SATELLITE_COLOR
+ORBIT_PATH_ALPHA = 0.38
 
 COARSE_LAND_OUTLINES_DEG = [
     [
@@ -73,6 +73,10 @@ def _set_equal_axes(ax, limit):
     ax.set_ylim(-limit, limit)
     ax.set_zlim(-limit, limit)
     ax.set_box_aspect((1, 1, 1))
+
+
+def _hide_3d_axes(ax):
+    ax.set_axis_off()
 
 
 def _earth_surface_grid(earth_radius_km):
@@ -298,12 +302,10 @@ def plot_satellite_geometry(
 
     limit = max(earth_radius_km * 1.1, np.linalg.norm(satellite_position_km) * 1.01)
     _set_equal_axes(ax, limit)
+    _hide_3d_axes(ax)
     ax.view_init(elev=24, azim=-58)
 
     ax.set_title(title)
-    ax.set_xlabel("x (km)")
-    ax.set_ylabel("y (km)")
-    ax.set_zlabel("z (km)")
     ax.legend(
         loc="upper left",
         bbox_to_anchor=(-0.08, 1.0),
@@ -422,12 +424,10 @@ def plot_orbit_eci(
 
     limit = max(earth_radius_km * 1.1, np.max(np.linalg.norm(positions_km, axis=1)) * 1.05)
     _set_equal_axes(ax, limit)
+    _hide_3d_axes(ax)
     ax.view_init(elev=24, azim=-58)
 
     ax.set_title(title)
-    ax.set_xlabel("x ECI (km)")
-    ax.set_ylabel("y ECI (km)")
-    ax.set_zlabel("z ECI (km)")
     ax.legend(
         loc="upper left",
         bbox_to_anchor=(-0.08, 1.0),
@@ -587,12 +587,10 @@ def animate_orbit_link_eci(
         np.max(np.linalg.norm(satellite_positions_km, axis=1)) * 1.05
     )
     _set_equal_axes(ax, limit)
+    _hide_3d_axes(ax)
     ax.view_init(elev=24, azim=-58)
 
     ax.set_title(title)
-    ax.set_xlabel("x ECI (km)")
-    ax.set_ylabel("y ECI (km)")
-    ax.set_zlabel("z ECI (km)")
     ax.legend(
         loc="upper left",
         bbox_to_anchor=(-0.08, 1.0),
@@ -721,14 +719,14 @@ def animate_constellation_links(
     elevation_deg = np.array([
         np.rad2deg(sample.elevation_rad)
         if sample.elevation_rad is not None
-        else np.nan
+        else 0.0
         for sample in samples
     ])
     cn_db = np.array([
-        sample.cn_db if sample.cn_db is not None else np.nan
+        sample.cn_db if sample.cn_db is not None else 0.0
         for sample in samples
     ])
-    has_cn = not np.all(np.isnan(cn_db))
+    has_cn = any(sample.cn_db is not None for sample in samples)
 
     first_sample = samples[0]
     satellite_names = list(first_sample.satellite_positions_eci.keys())
@@ -739,10 +737,17 @@ def animate_constellation_links(
         if name != tracked_name
     ]
 
-    fig = plt.figure(figsize=(12, 8))
-    grid = fig.add_gridspec(2, 2, height_ratios=[3.0, 1.1])
-    ax = fig.add_subplot(grid[0, :], projection="3d")
-    elevation_ax = fig.add_subplot(grid[1, 0])
+    fig = plt.figure(figsize=(13, 8))
+    grid = fig.add_gridspec(
+        2,
+        2,
+        width_ratios=[3.0, 1.15],
+        height_ratios=[1, 1],
+        wspace=0.12,
+        hspace=0.28,
+    )
+    ax = fig.add_subplot(grid[:, 0], projection="3d")
+    elevation_ax = fig.add_subplot(grid[0, 1])
     cn_ax = fig.add_subplot(grid[1, 1])
 
     _plot_earth(ax)
@@ -765,22 +770,57 @@ def animate_constellation_links(
         station_names,
     )
 
+    path_by_satellite = {
+        satellite_name: np.array([
+            sample.satellite_positions_eci[satellite_name] / 1000
+            for sample in samples
+        ])
+        for satellite_name in satellite_names
+    }
+
+    for satellite_name in other_satellite_names:
+        path_km = path_by_satellite[satellite_name]
+        ax.plot(
+            path_km[:, 0],
+            path_km[:, 1],
+            path_km[:, 2],
+            color=SATELLITE_COLOR,
+            linestyle=":",
+            linewidth=1.5,
+            alpha=ORBIT_PATH_ALPHA,
+        )
+
+    tracked_path_km = path_by_satellite[tracked_name]
+    ax.plot(
+        tracked_path_km[:, 0],
+        tracked_path_km[:, 1],
+        tracked_path_km[:, 2],
+        color=SATELLITE_COLOR,
+        linestyle=":",
+        linewidth=2.4,
+        alpha=0.62,
+        label="Satellite path",
+    )
+
     if len(initial_other_satellites_km) > 0:
         satellite_markers = ax.scatter(
             initial_other_satellites_km[:, 0],
             initial_other_satellites_km[:, 1],
             initial_other_satellites_km[:, 2],
-            color=CONSTELLATION_COLOR,
-            s=28,
+            color=SATELLITE_COLOR,
+            s=34,
+            alpha=0.86,
             label="Satellites",
         )
     else:
-        satellite_markers = ax.scatter([], [], [], color=CONSTELLATION_COLOR)
+        satellite_markers = ax.scatter([], [], [], color=SATELLITE_COLOR)
 
     tracked_marker = ax.scatter(
         *initial_tracked_satellite_km,
         color=TRACKED_SATELLITE_COLOR,
-        s=70,
+        edgecolor="black",
+        linewidth=0.8,
+        s=78,
         label="Tracked satellite",
     )
     station_markers = ax.scatter(
@@ -788,13 +828,20 @@ def animate_constellation_links(
         initial_stations_km[:, 1],
         initial_stations_km[:, 2],
         color=GROUND_STATION_COLOR,
-        s=38,
+        s=46,
         label="Ground stations",
     )
-    link_line, = ax.plot([], [], [], color=VISIBLE_LINK_COLOR, linewidth=2.3)
+    link_line, = ax.plot(
+        [],
+        [],
+        [],
+        color=VISIBLE_LINK_COLOR,
+        linewidth=2.3,
+        label="Active link",
+    )
     status_text = ax.text2D(
-        -0.08,
-        0.78,
+        0.02,
+        0.03,
         "",
         transform=ax.transAxes,
         bbox={
@@ -815,40 +862,76 @@ def animate_constellation_links(
         np.max(np.linalg.norm(all_positions_km, axis=1)) * 1.05,
     )
     _set_equal_axes(ax, limit)
+    _hide_3d_axes(ax)
     ax.view_init(elev=24, azim=-58)
     ax.set_title(title)
-    ax.set_xlabel("x ECI (km)")
-    ax.set_ylabel("y ECI (km)")
-    ax.set_zlabel("z ECI (km)")
     ax.legend(
         loc="upper left",
-        bbox_to_anchor=(-0.08, 1.0),
+        bbox_to_anchor=(0.0, 1.0),
         fontsize=9,
         borderaxespad=0,
     )
 
-    elevation_ax.plot(time_minutes, elevation_deg, color=VISIBLE_LINK_COLOR)
-    elevation_time_line = elevation_ax.axvline(
-        time_minutes[0],
-        color="0.25",
-        linewidth=1,
+    elevation_line, = elevation_ax.plot(
+        [],
+        [],
+        color=VISIBLE_LINK_COLOR,
+        linewidth=2,
+    )
+    elevation_marker, = elevation_ax.plot(
+        [],
+        [],
+        marker="o",
+        markersize=4,
+        color=VISIBLE_LINK_COLOR,
     )
     elevation_ax.set_xlabel("time (min)")
     elevation_ax.set_ylabel("elevation (deg)")
     elevation_ax.set_title("Elevation")
     elevation_ax.grid(True, alpha=0.3)
+    elevation_ax.set_xlim(time_minutes[0], time_minutes[-1])
+    elevation_limit = max(10.0, np.max(elevation_deg) * 1.1)
+    elevation_ax.set_ylim(0, elevation_limit)
 
     if has_cn:
-        cn_ax.plot(time_minutes, cn_db, color=SATELLITE_COLOR)
-    cn_time_line = cn_ax.axvline(
-        time_minutes[0],
-        color="0.25",
-        linewidth=1,
-    )
+        cn_line, = cn_ax.plot(
+            [],
+            [],
+            color=SATELLITE_COLOR,
+            linewidth=2,
+        )
+        cn_marker, = cn_ax.plot(
+            [],
+            [],
+            marker="o",
+            markersize=4,
+            color=SATELLITE_COLOR,
+        )
+    else:
+        cn_line, = cn_ax.plot([], [], color=SATELLITE_COLOR, linewidth=2)
+        cn_marker, = cn_ax.plot(
+            [],
+            [],
+            marker="o",
+            markersize=4,
+            color=SATELLITE_COLOR,
+        )
+        cn_ax.text(
+            0.5,
+            0.5,
+            "C/N not configured",
+            transform=cn_ax.transAxes,
+            ha="center",
+            va="center",
+            color="0.4",
+        )
     cn_ax.set_xlabel("time (min)")
     cn_ax.set_ylabel("C/N (dB)")
     cn_ax.set_title("C/N")
     cn_ax.grid(True, alpha=0.3)
+    cn_ax.set_xlim(time_minutes[0], time_minutes[-1])
+    cn_limit = max(10.0, np.max(cn_db) * 1.1)
+    cn_ax.set_ylim(0, cn_limit)
 
     def update(frame_index):
         sample = samples[frame_index % sample_count]
@@ -913,8 +996,24 @@ def animate_constellation_links(
             f"Elevation: {elevation_text}\n"
             f"C/N: {cn_text}"
         )
-        elevation_time_line.set_xdata([sample.time / 60, sample.time / 60])
-        cn_time_line.set_xdata([sample.time / 60, sample.time / 60])
+        trace_end = (frame_index % sample_count) + 1
+        visible_times = time_minutes[:trace_end]
+        elevation_line.set_data(
+            visible_times,
+            elevation_deg[:trace_end],
+        )
+        elevation_marker.set_data(
+            [time_minutes[trace_end - 1]],
+            [elevation_deg[trace_end - 1]],
+        )
+        cn_line.set_data(
+            visible_times,
+            cn_db[:trace_end],
+        )
+        cn_marker.set_data(
+            [time_minutes[trace_end - 1]],
+            [cn_db[trace_end - 1]],
+        )
 
         return (
             satellite_markers,
@@ -922,8 +1021,10 @@ def animate_constellation_links(
             station_markers,
             link_line,
             status_text,
-            elevation_time_line,
-            cn_time_line,
+            elevation_line,
+            elevation_marker,
+            cn_line,
+            cn_marker,
         )
 
     animation = FuncAnimation(
@@ -935,7 +1036,12 @@ def animate_constellation_links(
         cache_frame_data=False,
     )
     update(0)
-    fig.tight_layout()
+    fig.subplots_adjust(
+        left=0.02,
+        right=0.98,
+        top=0.94,
+        bottom=0.08,
+    )
 
     if show:
         plt.show()

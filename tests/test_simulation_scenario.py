@@ -16,7 +16,7 @@ def test_example_scenario_counts():
     scenario = build_example_scenario()
 
     assert len(scenario.constellation.satellites) == 3
-    assert len(scenario.ground_network.stations) == 4
+    assert len(scenario.ground_network.stations) == 12
 
 
 def test_random_constellation_is_deterministic():
