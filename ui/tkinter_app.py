@@ -411,8 +411,20 @@ class TkinterSimulationApp:
         frame.grid(row=row, column=column, sticky="nsew", pady=(8, 0))
         ttk.Label(frame, text=title).grid(row=0, column=0, columnspan=2, sticky="w")
 
-        listbox = self.tk.Listbox(frame, height=4, exportselection=False)
-        listbox.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(2, 4))
+        list_frame = ttk.Frame(frame)
+        list_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(2, 4))
+        listbox = self.tk.Listbox(list_frame, height=4, exportselection=False)
+        scrollbar = ttk.Scrollbar(
+            list_frame,
+            orient="vertical",
+            command=listbox.yview,
+        )
+        listbox.configure(yscrollcommand=scrollbar.set)
+        listbox.grid(row=0, column=0, sticky="nsew")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        list_frame.columnconfigure(0, weight=1)
+        list_frame.rowconfigure(0, weight=1)
+
         edit_button = ttk.Button(frame, text=edit_text, command=edit_command)
         edit_button.grid(row=2, column=0, sticky="ew")
         remove_button = ttk.Button(frame, text=remove_text, command=remove_command)

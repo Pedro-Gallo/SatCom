@@ -126,11 +126,12 @@ Implemented parameters:
 - Link margin
 - Combined uplink/downlink C/N
 
-Planned parameters:
+Planned link-budget capabilities:
 
 - Physical atmospheric attenuation models
-- Rain fading
-- Interference and intermodulation
+- ITU rain attenuation with regional rain data
+- Simple C/(N+I) interference analysis
+- Intermodulation and detailed transponder behavior
 
 ---
 
@@ -655,6 +656,53 @@ work.
 - [ ] More advanced in-app guidance and presets
 - [ ] Export reports
 
+---
+
+## Version 0.6 — Link Selection Policies
+
+- [ ] Generalize link selection beyond the current tracked-satellite workflow
+- [ ] Track one satellite and select the visible ground station with best C/N
+- [ ] Track one ground station and select the visible satellite with best C/N
+- [ ] Track two ground stations and select the visible satellite that gives the
+      best station-to-station link
+- [ ] Use highest C/N when link-budget inputs are available
+- [ ] Fall back to shortest slant range when no link budget is configured
+- [ ] Return telemetry with selection mode, selected satellite/station, distance,
+      elevation, visibility, and C/N
+- [ ] Add Portuguese UI controls for selection mode and station/satellite targets
+
+---
+
+## Version 0.7 — Physical Antenna Inputs
+
+- [ ] Reuse the existing parabolic antenna gain calculation
+- [ ] Let the UI calculate RX gain from antenna diameter, efficiency, and
+      frequency
+- [ ] Keep direct gain input available for class examples and comparisons
+- [ ] Consider applying the same physical antenna inputs to TX/EIRP after RX is
+      stable
+
+---
+
+## Version 0.8 — ITU Rain Attenuation
+
+- [ ] Add a dedicated rain-attenuation propagation module
+- [ ] Implement the ITU model using the regional rain data that will be provided
+      before implementation
+- [ ] Compute rain loss from station location, frequency, elevation, polarization,
+      and regional rain statistics
+- [ ] Expose rain attenuation separately from miscellaneous scalar losses in link
+      budget outputs
+
+---
+
+## Version 0.9 — Simple Interference Model
+
+- [ ] Add C/(N+I) calculations from current C/N plus equivalent interference
+- [ ] Support initial interference input as interference power or I/N
+- [ ] Report original C/N, interference impact, C/(N+I), and degradation in dB
+- [ ] Use C/(N+I) for best-link selection when interference is configured
+
 See `docs/roadmap.md` for the current staged implementation plan.
 
 ---
@@ -708,11 +756,9 @@ The current model does not include:
 - Terrain obstruction
 - Satellite attitude/orientation
 - Antenna pointing errors
-- Atmospheric attenuation
-- Rain fading
 - Doppler effects
 
-These will be considered in future versions if needed.
+Physical rain attenuation and interference are planned for future versions.
 
 ---
 
@@ -721,9 +767,8 @@ These will be considered in future versions if needed.
 Possible extensions:
 
 - Real satellite tracking using TLE data
-- Automatic weather attenuation models
-- Rain fading analysis
-- Multi-satellite constellation analysis
+- Full ITU/weather attenuation datasets
+- Advanced multi-satellite handoff policies
 - Antenna radiation pattern visualization
 - Optimization of link parameters
 - Monte Carlo reliability analysis

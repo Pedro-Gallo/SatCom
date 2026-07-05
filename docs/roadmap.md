@@ -38,11 +38,44 @@ the future user interface.
   simulation.
 - Keep internal APIs and units in English for Python consistency.
 
+## 5. Link Selection Policies
+
+- Generalize the current tracked-satellite link selection into explicit
+  selection modes.
+- Support satellite-to-best-station, station-to-best-satellite, and
+  station-to-station-through-best-satellite workflows.
+- Prefer the highest C/N when link-budget inputs are available.
+- Fall back to shortest slant range when C/N is not available.
+- Keep telemetry structured so visualization and UI consume results without
+  recomputing link choices.
+
+## 6. Physical Antenna Inputs
+
+- Keep direct antenna gain inputs for compatibility with class examples.
+- Add antenna diameter and efficiency inputs for parabolic antennas.
+- Use the existing `parabolic_antenna_gain_dbi` helper as the first gain model.
+- Apply physical antenna inputs to RX first, then evaluate TX/EIRP support.
+
+## 7. ITU Rain Attenuation
+
+- Implement rain attenuation in a dedicated propagation module.
+- Use the ITU model together with regional rain data supplied before
+  implementation.
+- Include station location, frequency, elevation angle, polarization, and rain
+  statistics in the model inputs when required.
+- Report rain attenuation separately from generic miscellaneous losses.
+
+## 8. Simple Interference Model
+
+- Add C/(N+I) calculations while keeping existing C/N outputs.
+- Start with equivalent interference power or I/N as the user-facing input.
+- Report C/N, interference effect, C/(N+I), and degradation in dB.
+- Use C/(N+I) for best-link selection when interference is configured.
+
 ## Future Work
 
 - TLE ingestion and real satellite tracking.
 - Ground-track pass prediction.
-- More detailed propagation losses, rain fading, and interference.
-- More advanced constellation handoff policies.
 - Scenario presets for common GEO/LEO class exercises.
-- Report export in Portuguese.
+- Full report export in Portuguese.
+- More detailed constellation handoff and traffic-routing policies.
