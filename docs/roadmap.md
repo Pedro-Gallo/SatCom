@@ -32,6 +32,10 @@ the future user interface.
 - Keep user-facing strings in a dedicated resource module.
 - Use Tkinter for parameter forms and Matplotlib for globe animation and
   telemetry plots.
+- Support fixed examples, seeded random scenarios, and manually defined
+  satellites/ground stations.
+- Allow manually defined satellites and stations to be edited or removed before
+  simulation.
 - Keep internal APIs and units in English for Python consistency.
 
 ## Future Work
@@ -40,4 +44,5 @@ the future user interface.
 - Ground-track pass prediction.
 - More detailed propagation losses, rain fading, and interference.
 - More advanced constellation handoff policies.
+- Scenario presets for common GEO/LEO class exercises.
 - Report export in Portuguese.

@@ -154,9 +154,11 @@ Planned graphical analysis:
 - Constellation link tracking
 - Elevation and C/N variation over time
 
-A first Portuguese Tkinter input window is available for scenario and
-link-budget setup. Matplotlib remains responsible for the globe, plots, and
-animation results.
+A Portuguese Tkinter input window is available for scenario and link-budget
+setup. It can run a fixed class-style example, generate seeded random
+constellations, or let the user define satellites and ground stations manually.
+Manual scenarios support adding, editing, and removing satellites/stations
+before opening the Matplotlib globe animation and telemetry plots.
 
 ---
 
@@ -326,6 +328,8 @@ pytest
 ```
 
 The Portuguese Tkinter UI can be launched with `python examples/run_tkinter_ui.py`.
+It supports fixed examples, seeded random scenarios, and user-defined
+satellites/ground stations.
 
 ---
 
@@ -436,6 +440,13 @@ Run the Portuguese Tkinter input UI:
 ```bash
 python examples/run_tkinter_ui.py
 ```
+
+The UI can run a fixed example, generate a random scenario, or let the user add
+satellites and ground stations manually before opening the Matplotlib
+animation. In user-defined mode, satellites are entered with altitude,
+eccentricity, inclination, RAAN, argument of perigee, and true anomaly; ground
+stations are entered with latitude and longitude. Added objects can be edited
+or removed before simulation.
 
 ---
 
@@ -635,10 +646,13 @@ work.
 - [x] Portuguese-first Tkinter input UI scaffold
 - [x] Dedicated user-facing text resource module
 - [x] Scenario controls for fixed and random examples
+- [x] User-defined satellite and ground-station scenarios
+- [x] Edit/remove controls for manually added scenario objects
 - [x] Basic link-budget controls
 - [x] Matplotlib constellation animation launched from the UI
 - [x] Elevation and C/N telemetry plots
-- [ ] Full input validation and user guidance
+- [x] Basic input validation and user guidance
+- [ ] More advanced in-app guidance and presets
 - [ ] Export reports
 
 See `docs/roadmap.md` for the current staged implementation plan.
