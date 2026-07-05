@@ -20,9 +20,11 @@ from geometry.satellite_geometry import (
 from geometry.utils import EARTH_RADIUS, EARTH_ROTATION_RATE
 
 EARTH_COLOR = "lightskyblue"
-EARTH_ALPHA = 0.58
-LAND_OUTLINE_COLOR = "darkseagreen"
+EARTH_ALPHA = 0.72
+LAND_OUTLINE_COLOR = "green"
 LAND_OUTLINE_ALPHA = 0.95
+LAND_OUTLINE_RADIUS_SCALE = 1.005
+GROUND_STATION_RADIUS_SCALE = 1.010
 GROUND_STATION_COLOR = "tab:red"
 SATELLITE_COLOR = "tab:orange"
 SUBSATELLITE_COLOR = "tab:purple"
@@ -150,7 +152,7 @@ def _land_outline_positions_km(points_deg, greenwich_sidereal_angle=0.0):
         spherical_to_cartesian(
             latitude=np.deg2rad(latitude),
             longitude=np.deg2rad(longitude),
-            radius=EARTH_RADIUS * 1.002
+            radius=EARTH_RADIUS * LAND_OUTLINE_RADIUS_SCALE
         )
         for latitude, longitude in points_deg
     ])
@@ -164,6 +166,23 @@ def _land_outline_positions_km(points_deg, greenwich_sidereal_angle=0.0):
     return positions / 1000
 
 
+def _surface_position_for_display(position):
+    return position * GROUND_STATION_RADIUS_SCALE
+
+
+def _subsatellite_position_for_display(satellite_position):
+    satellite_norm = np.linalg.norm(satellite_position)
+    if satellite_norm <= 0:
+        raise ValueError("satellite position norm must be positive")
+
+    return (
+        satellite_position
+        / satellite_norm
+        * EARTH_RADIUS
+        * GROUND_STATION_RADIUS_SCALE
+    )
+
+
 def _plot_earth(ax, greenwich_sidereal_angle=0.0):
     earth_radius_km = EARTH_RADIUS / 1000
     x, y, z = _earth_surface_grid(earth_radius_km)
@@ -175,7 +194,8 @@ def _plot_earth(ax, greenwich_sidereal_angle=0.0):
         color=EARTH_COLOR,
         alpha=EARTH_ALPHA,
         linewidth=0,
-        shade=True
+        shade=True,
+        zorder=0,
     )
 
     land_lines = []
@@ -189,8 +209,9 @@ def _plot_earth(ax, greenwich_sidereal_angle=0.0):
             positions_km[:, 1],
             positions_km[:, 2],
             color=LAND_OUTLINE_COLOR,
-            linewidth=1.5,
+            linewidth=1.8,
             alpha=LAND_OUTLINE_ALPHA,
+            zorder=3,
         )
         land_lines.append(line)
 
@@ -259,7 +280,7 @@ def plot_satellite_geometry(
 
     earth_radius_km = EARTH_RADIUS / 1000
     satellite_position_km = satellite_position / 1000
-    station_position_km = station_position / 1000
+    station_position_km = _surface_position_for_display(station_position) / 1000
     subsatellite_position_km = subsatellite_position / 1000
 
     _plot_earth(ax)
@@ -267,20 +288,32 @@ def plot_satellite_geometry(
     ax.scatter(
         *station_position_km,
         color=GROUND_STATION_COLOR,
-        s=45,
-        label="Ground station"
+        edgecolors="black",
+        linewidths=0.6,
+        s=58,
+        label="Ground station",
+        depthshade=False,
+        zorder=5,
     )
     ax.scatter(
         *satellite_position_km,
         color=SATELLITE_COLOR,
-        s=60,
-        label="Satellite"
+        edgecolors="black",
+        linewidths=0.6,
+        s=70,
+        label="Satellite",
+        depthshade=False,
+        zorder=6,
     )
     ax.scatter(
         *subsatellite_position_km,
         color=SUBSATELLITE_COLOR,
-        s=35,
-        label="Subsatellite point"
+        edgecolors="black",
+        linewidths=0.5,
+        s=42,
+        label="Subsatellite point",
+        depthshade=False,
+        zorder=5,
     )
     ax.plot(
         [station_position_km[0], satellite_position_km[0]],
@@ -288,7 +321,8 @@ def plot_satellite_geometry(
         [station_position_km[2], satellite_position_km[2]],
         color=link_color,
         linewidth=2,
-        label="Line of sight"
+        label="Line of sight",
+        zorder=4,
     )
     ax.plot(
         [subsatellite_position_km[0], satellite_position_km[0]],
@@ -297,7 +331,8 @@ def plot_satellite_geometry(
         color=SUBSATELLITE_COLOR,
         linestyle="--",
         linewidth=1.4,
-        label="Subsatellite radial"
+        label="Subsatellite radial",
+        zorder=4,
     )
 
     limit = max(earth_radius_km * 1.1, np.linalg.norm(satellite_position_km) * 1.01)
@@ -387,22 +422,27 @@ def plot_orbit_eci(
         color=SATELLITE_COLOR,
         linestyle=":",
         linewidth=2.8,
-        label="Orbit path"
+        label="Orbit path",
+        zorder=3,
     )
     ax.scatter(
         *positions_km[0],
         color=SATELLITE_COLOR,
         marker="o",
-        s=45,
-        label="Initial position"
+        edgecolors="black",
+        linewidths=0.6,
+        s=56,
+        label="Initial position",
+        depthshade=False,
+        zorder=6,
     )
     if station is not None:
+        station_position_eci = ecef_to_eci(
+            ground_station_to_cartesian(station),
+            greenwich_sidereal_angle=greenwich_sidereal_angle
+        )
         station_position_eci_km = (
-            ecef_to_eci(
-                ground_station_to_cartesian(station),
-                greenwich_sidereal_angle=greenwich_sidereal_angle
-            )
-            / 1000
+            _surface_position_for_display(station_position_eci) / 1000
         )
         link_index = int(np.clip(link_sample_index, 0, len(positions_km) - 1))
         link_satellite_position_km = positions_km[link_index]
@@ -410,8 +450,12 @@ def plot_orbit_eci(
         ax.scatter(
             *station_position_eci_km,
             color=GROUND_STATION_COLOR,
-            s=45,
-            label="Ground station"
+            edgecolors="black",
+            linewidths=0.6,
+            s=58,
+            label="Ground station",
+            depthshade=False,
+            zorder=5,
         )
         ax.plot(
             [station_position_eci_km[0], link_satellite_position_km[0]],
@@ -419,7 +463,8 @@ def plot_orbit_eci(
             [station_position_eci_km[2], link_satellite_position_km[2]],
             color=VISIBLE_LINK_COLOR,
             linewidth=2,
-            label="Link at sample"
+            label="Link at sample",
+            zorder=4,
         )
 
     limit = max(earth_radius_km * 1.1, np.max(np.linalg.norm(positions_km, axis=1)) * 1.05)
@@ -526,7 +571,12 @@ def animate_orbit_link_eci(
         times[0]
     )
     initial_satellite_position_km = initial_satellite_position / 1000
-    initial_station_position_km = initial_station_position / 1000
+    initial_station_position_km = (
+        _surface_position_for_display(initial_station_position) / 1000
+    )
+    initial_subsatellite_position_km = (
+        _subsatellite_position_for_display(initial_satellite_position) / 1000
+    )
 
     if ax is None:
         fig = plt.figure(figsize=(10, 8))
@@ -546,20 +596,39 @@ def animate_orbit_link_eci(
         color=SATELLITE_COLOR,
         linestyle=":",
         linewidth=2.8,
-        label="Orbit path"
+        label="Orbit path",
+        zorder=3,
     )
 
     satellite_marker = ax.scatter(
         *initial_satellite_position_km,
         color=SATELLITE_COLOR,
-        s=55,
-        label="Satellite"
+        edgecolors="black",
+        linewidths=0.6,
+        s=68,
+        label="Satellite",
+        depthshade=False,
+        zorder=6,
     )
     station_marker = ax.scatter(
         *initial_station_position_km,
         color=GROUND_STATION_COLOR,
-        s=45,
-        label="Ground station"
+        edgecolors="black",
+        linewidths=0.6,
+        s=58,
+        label="Ground station",
+        depthshade=False,
+        zorder=5,
+    )
+    subsatellite_marker = ax.scatter(
+        *initial_subsatellite_position_km,
+        color=SUBSATELLITE_COLOR,
+        edgecolors="black",
+        linewidths=0.5,
+        s=42,
+        label="Subsatellite point",
+        depthshade=False,
+        zorder=5,
     )
     link_line, = ax.plot(
         [initial_station_position_km[0], initial_satellite_position_km[0]],
@@ -567,7 +636,18 @@ def animate_orbit_link_eci(
         [initial_station_position_km[2], initial_satellite_position_km[2]],
         color=VISIBLE_LINK_COLOR,
         linewidth=2,
-        label="Link"
+        label="Link",
+        zorder=4,
+    )
+    subsatellite_line, = ax.plot(
+        [initial_subsatellite_position_km[0], initial_satellite_position_km[0]],
+        [initial_subsatellite_position_km[1], initial_satellite_position_km[1]],
+        [initial_subsatellite_position_km[2], initial_satellite_position_km[2]],
+        color=SUBSATELLITE_COLOR,
+        linestyle="--",
+        linewidth=1.2,
+        label="Subsatellite radial",
+        zorder=4,
     )
     status_text = ax.text2D(
         -0.08,
@@ -606,7 +686,12 @@ def animate_orbit_link_eci(
         )
         satellite_position, station_position = state_positions_at_time(time)
         satellite_position_km = satellite_position / 1000
-        station_position_km = station_position / 1000
+        station_position_km = (
+            _surface_position_for_display(station_position) / 1000
+        )
+        subsatellite_position_km = (
+            _subsatellite_position_for_display(satellite_position) / 1000
+        )
         elevation = _elevation_from_eci_positions(
             satellite_position,
             station_position
@@ -631,6 +716,11 @@ def animate_orbit_link_eci(
             [station_position_km[1]],
             [station_position_km[2]],
         )
+        subsatellite_marker._offsets3d = (
+            [subsatellite_position_km[0]],
+            [subsatellite_position_km[1]],
+            [subsatellite_position_km[2]],
+        )
         link_line.set_data(
             [station_position_km[0], satellite_position_km[0]],
             [station_position_km[1], satellite_position_km[1]],
@@ -639,6 +729,13 @@ def animate_orbit_link_eci(
             [station_position_km[2], satellite_position_km[2]]
         )
         link_line.set_color(link_color)
+        subsatellite_line.set_data(
+            [subsatellite_position_km[0], satellite_position_km[0]],
+            [subsatellite_position_km[1], satellite_position_km[1]],
+        )
+        subsatellite_line.set_3d_properties(
+            [subsatellite_position_km[2], satellite_position_km[2]]
+        )
         for land_line, outline in zip(land_lines, _load_land_outlines_deg()):
             positions_km = _land_outline_positions_km(
                 outline,
@@ -660,7 +757,9 @@ def animate_orbit_link_eci(
         return (
             satellite_marker,
             station_marker,
+            subsatellite_marker,
             link_line,
+            subsatellite_line,
             status_text,
             *land_lines,
         )
@@ -758,6 +857,12 @@ def animate_constellation_links(
             for name in names
         ])
 
+    def surface_positions_km(position_map, names):
+        return np.array([
+            _surface_position_for_display(position_map[name]) / 1000
+            for name in names
+        ])
+
     initial_other_satellites_km = positions_km(
         first_sample.satellite_positions_eci,
         other_satellite_names,
@@ -765,7 +870,13 @@ def animate_constellation_links(
     initial_tracked_satellite_km = (
         first_sample.satellite_positions_eci[tracked_name] / 1000
     )
-    initial_stations_km = positions_km(
+    initial_tracked_subsatellite_km = (
+        _subsatellite_position_for_display(
+            first_sample.satellite_positions_eci[tracked_name]
+        )
+        / 1000
+    )
+    initial_stations_km = surface_positions_km(
         first_sample.station_positions_eci,
         station_names,
     )
@@ -788,6 +899,7 @@ def animate_constellation_links(
             linestyle=":",
             linewidth=1.5,
             alpha=ORBIT_PATH_ALPHA,
+            zorder=3,
         )
 
     tracked_path_km = path_by_satellite[tracked_name]
@@ -800,6 +912,7 @@ def animate_constellation_links(
         linewidth=2.4,
         alpha=0.62,
         label="Satellite path",
+        zorder=3,
     )
 
     if len(initial_other_satellites_km) > 0:
@@ -808,28 +921,67 @@ def animate_constellation_links(
             initial_other_satellites_km[:, 1],
             initial_other_satellites_km[:, 2],
             color=SATELLITE_COLOR,
-            s=34,
+            edgecolors="black",
+            linewidths=0.45,
+            s=42,
             alpha=0.86,
             label="Satellites",
+            depthshade=False,
+            zorder=5,
         )
     else:
-        satellite_markers = ax.scatter([], [], [], color=SATELLITE_COLOR)
+        satellite_markers = ax.scatter(
+            [],
+            [],
+            [],
+            color=SATELLITE_COLOR,
+            edgecolors="black",
+            linewidths=0.45,
+            depthshade=False,
+            zorder=5,
+        )
 
     tracked_marker = ax.scatter(
         *initial_tracked_satellite_km,
         color=TRACKED_SATELLITE_COLOR,
-        edgecolor="black",
-        linewidth=0.8,
-        s=78,
+        edgecolors="black",
+        linewidths=0.8,
+        s=88,
         label="Tracked satellite",
+        depthshade=False,
+        zorder=6,
     )
     station_markers = ax.scatter(
         initial_stations_km[:, 0],
         initial_stations_km[:, 1],
         initial_stations_km[:, 2],
         color=GROUND_STATION_COLOR,
-        s=46,
+        edgecolors="black",
+        linewidths=0.6,
+        s=58,
         label="Ground stations",
+        depthshade=False,
+        zorder=5,
+    )
+    subsatellite_marker = ax.scatter(
+        *initial_tracked_subsatellite_km,
+        color=SUBSATELLITE_COLOR,
+        edgecolors="black",
+        linewidths=0.5,
+        s=42,
+        label="Subsatellite point",
+        depthshade=False,
+        zorder=5,
+    )
+    subsatellite_line, = ax.plot(
+        [initial_tracked_subsatellite_km[0], initial_tracked_satellite_km[0]],
+        [initial_tracked_subsatellite_km[1], initial_tracked_satellite_km[1]],
+        [initial_tracked_subsatellite_km[2], initial_tracked_satellite_km[2]],
+        color=SUBSATELLITE_COLOR,
+        linestyle="--",
+        linewidth=1.2,
+        label="Subsatellite radial",
+        zorder=4,
     )
     link_line, = ax.plot(
         [],
@@ -838,6 +990,7 @@ def animate_constellation_links(
         color=VISIBLE_LINK_COLOR,
         linewidth=2.3,
         label="Active link",
+        zorder=4,
     )
     status_text = ax.text2D(
         0.02,
@@ -855,7 +1008,10 @@ def animate_constellation_links(
     all_positions_km = []
     for sample in samples:
         all_positions_km.extend(position / 1000 for position in sample.satellite_positions_eci.values())
-        all_positions_km.extend(position / 1000 for position in sample.station_positions_eci.values())
+        all_positions_km.extend(
+            _surface_position_for_display(position) / 1000
+            for position in sample.station_positions_eci.values()
+        )
     all_positions_km = np.array(all_positions_km)
     limit = max(
         EARTH_RADIUS / 1000 * 1.1,
@@ -942,7 +1098,16 @@ def animate_constellation_links(
         tracked_satellite_km = (
             sample.satellite_positions_eci[tracked_name] / 1000
         )
-        stations_km = positions_km(sample.station_positions_eci, station_names)
+        tracked_subsatellite_km = (
+            _subsatellite_position_for_display(
+                sample.satellite_positions_eci[tracked_name]
+            )
+            / 1000
+        )
+        stations_km = surface_positions_km(
+            sample.station_positions_eci,
+            station_names,
+        )
 
         satellite_markers._offsets3d = (
             other_satellites_km[:, 0] if len(other_satellites_km) else [],
@@ -959,10 +1124,25 @@ def animate_constellation_links(
             stations_km[:, 1],
             stations_km[:, 2],
         )
+        subsatellite_marker._offsets3d = (
+            [tracked_subsatellite_km[0]],
+            [tracked_subsatellite_km[1]],
+            [tracked_subsatellite_km[2]],
+        )
+        subsatellite_line.set_data(
+            [tracked_subsatellite_km[0], tracked_satellite_km[0]],
+            [tracked_subsatellite_km[1], tracked_satellite_km[1]],
+        )
+        subsatellite_line.set_3d_properties(
+            [tracked_subsatellite_km[2], tracked_satellite_km[2]]
+        )
 
         if sample.visible and sample.selected_station_name is not None:
             selected_station_km = (
-                sample.station_positions_eci[sample.selected_station_name] / 1000
+                _surface_position_for_display(
+                    sample.station_positions_eci[sample.selected_station_name]
+                )
+                / 1000
             )
             link_line.set_data(
                 [selected_station_km[0], tracked_satellite_km[0]],
@@ -1019,6 +1199,8 @@ def animate_constellation_links(
             satellite_markers,
             tracked_marker,
             station_markers,
+            subsatellite_marker,
+            subsatellite_line,
             link_line,
             status_text,
             elevation_line,

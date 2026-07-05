@@ -133,6 +133,7 @@ class TkinterSimulationApp:
         self.root = root or tk.Tk()
         self.root.title(T["title"])
         self.variables = {}
+        self.input_widgets = []
         self.animations = []
         self._build_window()
 
@@ -171,12 +172,14 @@ class TkinterSimulationApp:
             text=T["fixed_mode"],
             value="fixed",
             variable=self.variables["mode"],
+            command=self._sync_mode_fields,
         ).grid(row=0, column=0, sticky="w")
         ttk.Radiobutton(
             mode_frame,
             text=T["random_mode"],
             value="random",
             variable=self.variables["mode"],
+            command=self._sync_mode_fields,
         ).grid(row=0, column=1, sticky="w", padx=(12, 0))
 
     def _add_field_controls(self, frame, start_row):
@@ -185,7 +188,6 @@ class TkinterSimulationApp:
         fields = (
             ("satellite_count", T["satellites"], "6"),
             ("station_count", T["stations"], "10"),
-            ("seed", T["seed"], "42"),
             ("tracked_satellite_name", T["tracked"], "SAT-1"),
             ("minimum_elevation_deg", T["min_elevation"], "5"),
             ("eirp_dbw", T["eirp"], "44"),
@@ -199,14 +201,17 @@ class TkinterSimulationApp:
         )
         row = start_row
         for key, label, initial in fields:
-            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w")
+            label_widget = ttk.Label(frame, text=label)
+            label_widget.grid(row=row, column=0, sticky="w")
             variable = self.tk.StringVar(value=initial)
             self.variables[key] = variable
             entry = ttk.Entry(frame, textvariable=variable, width=16)
             entry.grid(row=row, column=1, sticky="ew", pady=2)
+            self.input_widgets.extend([label_widget, entry])
             row += 1
 
         frame.columnconfigure(1, weight=1)
+        self._sync_mode_fields()
 
         return row
 
@@ -245,7 +250,7 @@ class TkinterSimulationApp:
             mode=self.variables["mode"].get(),
             satellite_count=read_int("satellite_count"),
             station_count=read_int("station_count"),
-            seed=read_int("seed"),
+            seed=42,
             tracked_satellite_name=self.variables["tracked_satellite_name"].get(),
             minimum_elevation_deg=read_float("minimum_elevation_deg"),
             eirp_dbw=read_float("eirp_dbw"),
@@ -257,6 +262,15 @@ class TkinterSimulationApp:
             frame_count=read_int("frame_count"),
             interval_ms=read_int("interval_ms"),
         )
+
+    def _sync_mode_fields(self):
+        state = (
+            "normal"
+            if self.variables["mode"].get() == "random"
+            else "disabled"
+        )
+        for widget in self.input_widgets:
+            widget.configure(state=state)
 
     def _on_simulate(self):
         from tkinter import messagebox

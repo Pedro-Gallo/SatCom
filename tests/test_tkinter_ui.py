@@ -39,6 +39,25 @@ def test_ui_builds_random_scenario():
     assert len(samples) == 20
 
 
+def test_ui_fixed_mode_ignores_random_counts():
+    scenario = build_ui_scenario(
+        UiConfig(
+            mode="fixed",
+            satellite_count=30,
+            station_count=30,
+        )
+    )
+
+    assert len(scenario.constellation.satellites) == 3
+    assert len(scenario.ground_network.stations) == 12
+
+
+def test_ui_default_seed_is_internal():
+    config = UiConfig()
+
+    assert config.seed == 42
+
+
 def test_ui_sample_summary():
     _, samples = build_ui_samples(UiConfig(frame_count=40))
     summary = summarize_samples(samples)
