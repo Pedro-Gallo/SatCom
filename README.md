@@ -35,7 +35,7 @@ Supported configurations:
 
 - Geostationary satellites (GEO)
 - Low Earth orbit satellites (LEO) with instantaneous subsatellite position
-- Non-geostationary MEO satellites *(under development)*
+- Basic non-geostationary MEO educational scenarios
 
 ---
 
@@ -52,7 +52,7 @@ position determination:
 - Keplerian orbit state sampling at discrete times
 - PQW and ECI position/velocity vectors
 
-Planned support using orbital parameters:
+Supported orbital parameters:
 
 - Keplerian orbital elements:
   - Semi-major axis
@@ -146,16 +146,17 @@ The current visualization module can render a 3D globe view with:
 - Satellite position
 - Line of sight between station and satellite
 - Distance, elevation, and azimuth annotations
+- Constellation link tracking
+- Satellite path visualization
+- Elevation over time
+- C/N variation over time when link-budget inputs are configured
 
 Planned graphical analysis:
 
 - Satellite visibility windows
-- Elevation over time
 - Link margin variations
 - Ground tracks
-- Communication performance indicators
-- Constellation link tracking
-- Elevation and C/N variation over time
+- Additional communication performance indicators
 
 A Portuguese Tkinter input window is available for scenario and link-budget
 setup. It can run a fixed class-style example, generate seeded random

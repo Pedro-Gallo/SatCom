@@ -32,6 +32,13 @@ class Receiver:
         )
 
     def noise_power_dbw(self, bandwidth_hz: float) -> float:
+        """
+        Computes thermal noise power as k Tsys B in dBW.
+
+        Receiver losses are represented in the effective antenna gain and G/T,
+        not added again to kTB.
+        """
+
         if bandwidth_hz <= 0:
             raise ValueError("bandwidth_hz must be positive")
 
@@ -41,4 +48,4 @@ class Receiver:
             * bandwidth_hz
         )
 
-        return 10 * math.log10(noise_power_w) + self.losses_db
+        return 10 * math.log10(noise_power_w)

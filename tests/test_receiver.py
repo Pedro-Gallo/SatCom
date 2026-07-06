@@ -29,14 +29,10 @@ def test_receiver_noise_power():
     )
     bandwidth_hz = 36e6
 
-    expected_dbw = (
-        10
-        * math.log10(
-            BOLTZMANN_CONSTANT
-            * receiver.system_noise_temperature_k
-            * bandwidth_hz
-        )
-        + receiver.losses_db
+    expected_dbw = 10 * math.log10(
+        BOLTZMANN_CONSTANT
+        * receiver.system_noise_temperature_k
+        * bandwidth_hz
     )
 
     assert np.isclose(

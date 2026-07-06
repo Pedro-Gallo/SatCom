@@ -37,10 +37,7 @@ def test_link_budget_class_style_friis_case():
     )
     path_loss_db = fspl_db + 1.0
     received_power_dbw = 55.0 + 35.0 - 1.0 - path_loss_db
-    noise_power_dbw = (
-        10 * math.log10(BOLTZMANN_CONSTANT * 500.0 * 36e6)
-        + 1.0
-    )
+    noise_power_dbw = 10 * math.log10(BOLTZMANN_CONSTANT * 500.0 * 36e6)
     cn_db = received_power_dbw - noise_power_dbw
 
     assert np.isclose(result.fspl_db, fspl_db, atol=1e-12)
