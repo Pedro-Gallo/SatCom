@@ -10,6 +10,7 @@ from simulation import (
     build_random_constellation,
     build_random_ground_network,
 )
+from geometry.utils import EARTH_RADIUS
 
 
 def test_example_scenario_counts():
@@ -17,6 +18,17 @@ def test_example_scenario_counts():
 
     assert len(scenario.constellation.satellites) == 3
     assert len(scenario.ground_network.stations) == 12
+
+
+def test_example_constellation_uses_meo_altitudes_for_visual_demo():
+    constellation = build_example_constellation()
+    altitudes = [
+        satellite.orbit.semi_major_axis - EARTH_RADIUS
+        for satellite in constellation.satellites
+    ]
+
+    assert min(altitudes) >= 8_000e3
+    assert max(altitudes) <= 14_000e3
 
 
 def test_random_constellation_is_deterministic():
@@ -38,6 +50,17 @@ def test_random_constellation_is_deterministic():
             second_satellite.orbit.raan,
             atol=1e-12,
         )
+
+
+def test_random_constellation_uses_meo_altitude_range():
+    constellation = build_random_constellation(count=10, seed=9)
+    altitudes = [
+        satellite.orbit.semi_major_axis - EARTH_RADIUS
+        for satellite in constellation.satellites
+    ]
+
+    assert min(altitudes) >= 8_000e3
+    assert max(altitudes) <= 14_000e3
 
 
 def test_random_ground_network_is_deterministic():

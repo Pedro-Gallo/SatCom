@@ -8,12 +8,18 @@ from ui.tkinter_app import (
     UiConfig,
     UiGroundStationInput,
     UiSatelliteInput,
+    _build_one_way_link_budget_config,
+    _build_satellite_link_budget_config,
     build_ui_samples,
     build_ui_scenario,
     remove_custom_item,
     replace_custom_item,
     scenario_object_names,
     summarize_samples,
+)
+from simulation import (
+    STATION_TO_BEST_SATELLITE,
+    STATION_TO_STATION_BEST_SATELLITE,
 )
 
 
@@ -177,6 +183,84 @@ def test_ui_builds_custom_scenario_samples():
 
     assert len(samples) == 12
     assert all(sample.tracked_satellite_name == "MANUAL-1" for sample in samples)
+
+
+def test_ui_builds_station_to_best_satellite_samples():
+    _, samples = build_ui_samples(
+        UiConfig(
+            selection_mode=STATION_TO_BEST_SATELLITE,
+            tracked_station_name="Brasilia",
+            frame_count=12,
+        )
+    )
+
+    assert len(samples) == 12
+    assert all(sample.selection_mode == STATION_TO_BEST_SATELLITE for sample in samples)
+
+
+def test_ui_builds_station_to_station_samples():
+    _, samples = build_ui_samples(
+        UiConfig(
+            selection_mode=STATION_TO_STATION_BEST_SATELLITE,
+            source_station_name="Brasilia",
+            destination_station_name="Washington DC",
+            frame_count=12,
+        )
+    )
+
+    assert len(samples) == 12
+    assert all(
+        sample.selection_mode == STATION_TO_STATION_BEST_SATELLITE
+        for sample in samples
+    )
+
+
+def test_ui_builds_one_way_link_budget_config():
+    config = _build_one_way_link_budget_config(
+        UiConfig(
+            eirp_dbw=45,
+            frequency_ghz=11,
+            bandwidth_mhz=20,
+            rx_gain_dbi=33,
+            noise_temperature_k=450,
+            losses_db=2,
+        )
+    )
+
+    assert config.eirp_dbw == 45
+    assert config.frequency_hz == 11e9
+    assert config.bandwidth_hz == 20e6
+    assert config.receiver.antenna_gain_dbi == 33
+    assert config.receiver.system_noise_temperature_k == 450
+    assert config.path_losses.miscellaneous_loss_db == 2
+
+
+def test_ui_builds_satellite_link_budget_config():
+    config = _build_satellite_link_budget_config(
+        UiConfig(
+            uplink_eirp_dbw=50,
+            downlink_eirp_dbw=40,
+            uplink_frequency_ghz=14,
+            downlink_frequency_ghz=12,
+            bandwidth_mhz=36,
+            satellite_rx_gain_dbi=22,
+            satellite_noise_temperature_k=600,
+            satellite_losses_db=1.5,
+            destination_rx_gain_dbi=35,
+            destination_noise_temperature_k=500,
+            destination_losses_db=2.5,
+        )
+    )
+
+    assert config.uplink_eirp_dbw == 50
+    assert config.downlink_eirp_dbw == 40
+    assert config.uplink_frequency_hz == 14e9
+    assert config.downlink_frequency_hz == 12e9
+    assert config.bandwidth_hz == 36e6
+    assert config.satellite_receiver.antenna_gain_dbi == 22
+    assert config.satellite_receiver.losses_db == 1.5
+    assert config.ground_receiver.antenna_gain_dbi == 35
+    assert config.ground_receiver.losses_db == 2.5
 
 
 def test_ui_replaces_custom_item():

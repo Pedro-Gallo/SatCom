@@ -20,11 +20,11 @@ from geometry.satellite_geometry import (
 from geometry.utils import EARTH_RADIUS, EARTH_ROTATION_RATE
 
 EARTH_COLOR = "lightskyblue"
-EARTH_ALPHA = 0.72
+EARTH_ALPHA = 0.4
 LAND_OUTLINE_COLOR = "green"
-LAND_OUTLINE_ALPHA = 0.95
+LAND_OUTLINE_ALPHA = 0.7
 LAND_OUTLINE_RADIUS_SCALE = 1.005
-GROUND_STATION_RADIUS_SCALE = 1.010
+GROUND_STATION_RADIUS_SCALE = 1.02
 GROUND_STATION_COLOR = "tab:red"
 SATELLITE_COLOR = "tab:orange"
 SUBSATELLITE_COLOR = "tab:purple"
@@ -830,13 +830,18 @@ def animate_constellation_links(
     first_sample = samples[0]
     satellite_names = list(first_sample.satellite_positions_eci.keys())
     station_names = list(first_sample.station_positions_eci.keys())
-    tracked_name = first_sample.tracked_satellite_name
+    initial_selected_satellite_name = (
+        first_sample.selected_satellite_name
+        or first_sample.tracked_satellite_name
+    )
+    if not initial_selected_satellite_name:
+        initial_selected_satellite_name = satellite_names[0]
     other_satellite_names = [
         name for name in satellite_names
-        if name != tracked_name
+        if name != initial_selected_satellite_name
     ]
 
-    fig = plt.figure(figsize=(13, 8))
+    fig = plt.figure(figsize=(16, 9))
     grid = fig.add_gridspec(
         2,
         2,
@@ -849,7 +854,7 @@ def animate_constellation_links(
     elevation_ax = fig.add_subplot(grid[0, 1])
     cn_ax = fig.add_subplot(grid[1, 1])
 
-    _plot_earth(ax)
+    land_lines = _plot_earth(ax)
 
     def positions_km(position_map, names):
         return np.array([
@@ -868,18 +873,35 @@ def animate_constellation_links(
         other_satellite_names,
     ) if other_satellite_names else np.empty((0, 3))
     initial_tracked_satellite_km = (
-        first_sample.satellite_positions_eci[tracked_name] / 1000
+        first_sample.satellite_positions_eci[initial_selected_satellite_name] / 1000
     )
     initial_tracked_subsatellite_km = (
         _subsatellite_position_for_display(
-            first_sample.satellite_positions_eci[tracked_name]
+            first_sample.satellite_positions_eci[initial_selected_satellite_name]
         )
         / 1000
     )
+    initial_tracked_station_names = [
+        station_name
+        for station_name in (
+            first_sample.tracked_station_name,
+            first_sample.source_station_name,
+            first_sample.destination_station_name,
+        )
+        if station_name is not None
+    ]
+    initial_station_names = [
+        name for name in station_names
+        if name not in initial_tracked_station_names
+    ]
     initial_stations_km = surface_positions_km(
         first_sample.station_positions_eci,
-        station_names,
+        initial_station_names,
     )
+    initial_tracked_stations_km = surface_positions_km(
+        first_sample.station_positions_eci,
+        initial_tracked_station_names,
+    ) if initial_tracked_station_names else np.empty((0, 3))
 
     path_by_satellite = {
         satellite_name: np.array([
@@ -902,7 +924,7 @@ def animate_constellation_links(
             zorder=3,
         )
 
-    tracked_path_km = path_by_satellite[tracked_name]
+    tracked_path_km = path_by_satellite[initial_selected_satellite_name]
     ax.plot(
         tracked_path_km[:, 0],
         tracked_path_km[:, 1],
@@ -946,15 +968,16 @@ def animate_constellation_links(
         color=TRACKED_SATELLITE_COLOR,
         edgecolors="black",
         linewidths=0.8,
-        s=88,
-        label="Tracked satellite",
+        marker="^",
+        s=96,
+        label="Selected satellite",
         depthshade=False,
         zorder=6,
     )
     station_markers = ax.scatter(
-        initial_stations_km[:, 0],
-        initial_stations_km[:, 1],
-        initial_stations_km[:, 2],
+        initial_stations_km[:, 0] if len(initial_stations_km) else [],
+        initial_stations_km[:, 1] if len(initial_stations_km) else [],
+        initial_stations_km[:, 2] if len(initial_stations_km) else [],
         color=GROUND_STATION_COLOR,
         edgecolors="black",
         linewidths=0.6,
@@ -962,6 +985,19 @@ def animate_constellation_links(
         label="Ground stations",
         depthshade=False,
         zorder=5,
+    )
+    tracked_station_markers = ax.scatter(
+        initial_tracked_stations_km[:, 0] if len(initial_tracked_stations_km) else [],
+        initial_tracked_stations_km[:, 1] if len(initial_tracked_stations_km) else [],
+        initial_tracked_stations_km[:, 2] if len(initial_tracked_stations_km) else [],
+        color=GROUND_STATION_COLOR,
+        edgecolors="black",
+        linewidths=0.8,
+        marker="^",
+        s=82,
+        label="Tracked stations",
+        depthshade=False,
+        zorder=6,
     )
     subsatellite_marker = ax.scatter(
         *initial_tracked_subsatellite_km,
@@ -990,6 +1026,16 @@ def animate_constellation_links(
         color=VISIBLE_LINK_COLOR,
         linewidth=2.3,
         label="Active link",
+        zorder=4,
+    )
+    destination_link_line, = ax.plot(
+        [],
+        [],
+        [],
+        color=VISIBLE_LINK_COLOR,
+        linewidth=1.8,
+        linestyle="--",
+        label="Destination link",
         zorder=4,
     )
     status_text = ax.text2D(
@@ -1091,23 +1137,49 @@ def animate_constellation_links(
 
     def update(frame_index):
         sample = samples[frame_index % sample_count]
+        selected_satellite_name = (
+            sample.selected_satellite_name
+            or sample.tracked_satellite_name
+            or initial_selected_satellite_name
+        )
+        frame_other_satellite_names = [
+            name for name in satellite_names
+            if name != selected_satellite_name
+        ]
         other_satellites_km = positions_km(
             sample.satellite_positions_eci,
-            other_satellite_names,
-        ) if other_satellite_names else np.empty((0, 3))
+            frame_other_satellite_names,
+        ) if frame_other_satellite_names else np.empty((0, 3))
         tracked_satellite_km = (
-            sample.satellite_positions_eci[tracked_name] / 1000
+            sample.satellite_positions_eci[selected_satellite_name] / 1000
         )
         tracked_subsatellite_km = (
             _subsatellite_position_for_display(
-                sample.satellite_positions_eci[tracked_name]
+                sample.satellite_positions_eci[selected_satellite_name]
             )
             / 1000
         )
+        tracked_station_names = [
+            station_name
+            for station_name in (
+                sample.tracked_station_name,
+                sample.source_station_name,
+                sample.destination_station_name,
+            )
+            if station_name is not None
+        ]
+        frame_station_names = [
+            name for name in station_names
+            if name not in tracked_station_names
+        ]
         stations_km = surface_positions_km(
             sample.station_positions_eci,
-            station_names,
-        )
+            frame_station_names,
+        ) if frame_station_names else np.empty((0, 3))
+        tracked_stations_km = surface_positions_km(
+            sample.station_positions_eci,
+            tracked_station_names,
+        ) if tracked_station_names else np.empty((0, 3))
 
         satellite_markers._offsets3d = (
             other_satellites_km[:, 0] if len(other_satellites_km) else [],
@@ -1120,9 +1192,14 @@ def animate_constellation_links(
             [tracked_satellite_km[2]],
         )
         station_markers._offsets3d = (
-            stations_km[:, 0],
-            stations_km[:, 1],
-            stations_km[:, 2],
+            stations_km[:, 0] if len(stations_km) else [],
+            stations_km[:, 1] if len(stations_km) else [],
+            stations_km[:, 2] if len(stations_km) else [],
+        )
+        tracked_station_markers._offsets3d = (
+            tracked_stations_km[:, 0] if len(tracked_stations_km) else [],
+            tracked_stations_km[:, 1] if len(tracked_stations_km) else [],
+            tracked_stations_km[:, 2] if len(tracked_stations_km) else [],
         )
         subsatellite_marker._offsets3d = (
             [tracked_subsatellite_km[0]],
@@ -1136,6 +1213,21 @@ def animate_constellation_links(
         subsatellite_line.set_3d_properties(
             [tracked_subsatellite_km[2], tracked_satellite_km[2]]
         )
+        greenwich_sidereal_angle = (
+            EARTH_ROTATION_RATE * (sample.time - samples[0].time)
+        )
+        for land_line, outline in zip(land_lines, _load_land_outlines_deg()):
+            outline_positions_km = _land_outline_positions_km(
+                outline,
+                greenwich_sidereal_angle=greenwich_sidereal_angle,
+            )
+            land_line.set_data(
+                outline_positions_km[:, 0],
+                outline_positions_km[:, 1],
+            )
+            land_line.set_3d_properties(
+                outline_positions_km[:, 2]
+            )
 
         if sample.visible and sample.selected_station_name is not None:
             selected_station_km = (
@@ -1152,6 +1244,38 @@ def animate_constellation_links(
                 [selected_station_km[2], tracked_satellite_km[2]]
             )
             link_line.set_color(VISIBLE_LINK_COLOR)
+            if sample.source_station_name and sample.destination_station_name:
+                source_station_km = (
+                    _surface_position_for_display(
+                        sample.station_positions_eci[sample.source_station_name]
+                    )
+                    / 1000
+                )
+                destination_station_km = (
+                    _surface_position_for_display(
+                        sample.station_positions_eci[
+                            sample.destination_station_name
+                        ]
+                    )
+                    / 1000
+                )
+                link_line.set_data(
+                    [source_station_km[0], tracked_satellite_km[0]],
+                    [source_station_km[1], tracked_satellite_km[1]],
+                )
+                link_line.set_3d_properties(
+                    [source_station_km[2], tracked_satellite_km[2]]
+                )
+                destination_link_line.set_data(
+                    [destination_station_km[0], tracked_satellite_km[0]],
+                    [destination_station_km[1], tracked_satellite_km[1]],
+                )
+                destination_link_line.set_3d_properties(
+                    [destination_station_km[2], tracked_satellite_km[2]]
+                )
+            else:
+                destination_link_line.set_data([], [])
+                destination_link_line.set_3d_properties([])
             elevation_text = f"{np.rad2deg(sample.elevation_rad):.1f} deg"
             distance_text = f"{sample.distance_m / 1000:.1f} km"
             cn_text = (
@@ -1163,6 +1287,8 @@ def animate_constellation_links(
         else:
             link_line.set_data([], [])
             link_line.set_3d_properties([])
+            destination_link_line.set_data([], [])
+            destination_link_line.set_3d_properties([])
             elevation_text = "N/A"
             distance_text = "N/A"
             cn_text = "N/A"
@@ -1170,7 +1296,7 @@ def animate_constellation_links(
 
         status_text.set_text(
             f"Time: {sample.time / 60:.1f} min\n"
-            f"Tracked: {tracked_name}\n"
+            f"Satellite: {selected_satellite_name}\n"
             f"Station: {selected_text}\n"
             f"Distance: {distance_text}\n"
             f"Elevation: {elevation_text}\n"
@@ -1199,14 +1325,17 @@ def animate_constellation_links(
             satellite_markers,
             tracked_marker,
             station_markers,
+            tracked_station_markers,
             subsatellite_marker,
             subsatellite_line,
             link_line,
+            destination_link_line,
             status_text,
             elevation_line,
             elevation_marker,
             cn_line,
             cn_marker,
+            *land_lines,
         )
 
     animation = FuncAnimation(

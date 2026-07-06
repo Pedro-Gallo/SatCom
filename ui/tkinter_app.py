@@ -13,12 +13,17 @@ from simulation import (
     Constellation,
     GroundNetwork,
     LinkBudgetConfig,
+    SATELLITE_TO_BEST_STATION,
+    STATION_TO_BEST_SATELLITE,
+    STATION_TO_STATION_BEST_SATELLITE,
+    SatelliteLinkBudgetConfig,
     SimulatedGroundStation,
     SimulatedSatellite,
     SimulationScenario,
     build_example_scenario,
     build_random_constellation,
     build_random_ground_network,
+    simulate_link_selection,
     simulate_tracked_satellite_links,
 )
 from ui.strings import PT_BR as T
@@ -51,14 +56,28 @@ class UiConfig:
     satellite_count: int = 6
     station_count: int = 10
     seed: int = 42
+    selection_mode: str = SATELLITE_TO_BEST_STATION
     tracked_satellite_name: str = "SAT-1"
+    tracked_station_name: str = "Brasilia"
+    source_station_name: str = "Brasilia"
+    destination_station_name: str = "Washington DC"
     minimum_elevation_deg: float = 5.0
     eirp_dbw: float = 44.0
+    uplink_eirp_dbw: float = 44.0
+    downlink_eirp_dbw: float = 44.0
     frequency_ghz: float = 12.0
+    uplink_frequency_ghz: float = 14.0
+    downlink_frequency_ghz: float = 12.0
     bandwidth_mhz: float = 36.0
     rx_gain_dbi: float = 35.0
+    satellite_rx_gain_dbi: float = 20.0
+    destination_rx_gain_dbi: float = 35.0
     noise_temperature_k: float = 500.0
+    satellite_noise_temperature_k: float = 500.0
+    destination_noise_temperature_k: float = 500.0
     losses_db: float = 1.0
+    satellite_losses_db: float = 1.0
+    destination_losses_db: float = 1.0
     frame_count: int = 160
     interval_ms: int = 180
     custom_satellites: tuple[UiSatelliteInput, ...] = ()
@@ -163,24 +182,29 @@ def build_ui_scenario(config: UiConfig) -> SimulationScenario:
     )
 
 
-def build_ui_samples(config: UiConfig):
-    scenario = build_ui_scenario(config)
-    tracked_name = config.tracked_satellite_name
-    satellite_names = [
+def _scenario_satellite_names(scenario):
+    return [
         satellite.name
         for satellite in scenario.constellation.satellites
     ]
 
-    if tracked_name not in satellite_names:
-        tracked_name = satellite_names[0]
 
-    tracked_satellite = scenario.constellation.get(tracked_name)
-    times = np.linspace(
-        0,
-        tracked_satellite.orbit.period,
-        int(config.frame_count),
-    )
-    link_budget_config = LinkBudgetConfig(
+def _scenario_station_names(scenario):
+    return [
+        station.name
+        for station in scenario.ground_network.stations
+    ]
+
+
+def _valid_or_first(name, names, fallback_index=0):
+    if name in names:
+        return name
+
+    return names[min(fallback_index, len(names) - 1)]
+
+
+def _build_one_way_link_budget_config(config: UiConfig):
+    return LinkBudgetConfig(
         eirp_dbw=config.eirp_dbw,
         frequency_hz=config.frequency_ghz * 1e9,
         bandwidth_hz=config.bandwidth_mhz * 1e6,
@@ -191,12 +215,80 @@ def build_ui_samples(config: UiConfig):
         path_losses=PathLosses(miscellaneous_loss_db=config.losses_db),
     )
 
-    return scenario, simulate_tracked_satellite_links(
+
+def _build_satellite_link_budget_config(config: UiConfig):
+    return SatelliteLinkBudgetConfig(
+        uplink_eirp_dbw=config.uplink_eirp_dbw,
+        downlink_eirp_dbw=config.downlink_eirp_dbw,
+        uplink_frequency_hz=config.uplink_frequency_ghz * 1e9,
+        downlink_frequency_hz=config.downlink_frequency_ghz * 1e9,
+        bandwidth_hz=config.bandwidth_mhz * 1e6,
+        satellite_receiver=Receiver(
+            antenna_gain_dbi=config.satellite_rx_gain_dbi,
+            system_noise_temperature_k=config.satellite_noise_temperature_k,
+            losses_db=config.satellite_losses_db,
+        ),
+        ground_receiver=Receiver(
+            antenna_gain_dbi=config.destination_rx_gain_dbi,
+            system_noise_temperature_k=config.destination_noise_temperature_k,
+            losses_db=config.destination_losses_db,
+        ),
+    )
+
+
+def build_ui_samples(config: UiConfig):
+    scenario = build_ui_scenario(config)
+    satellite_names = _scenario_satellite_names(scenario)
+    station_names = _scenario_station_names(scenario)
+    tracked_name = _valid_or_first(config.tracked_satellite_name, satellite_names)
+    tracked_station_name = _valid_or_first(
+        config.tracked_station_name,
+        station_names,
+    )
+    source_station_name = _valid_or_first(
+        config.source_station_name,
+        station_names,
+    )
+    destination_station_name = _valid_or_first(
+        config.destination_station_name,
+        station_names,
+        fallback_index=1,
+    )
+
+    tracked_satellite = scenario.constellation.get(tracked_name)
+    times = np.linspace(
+        0,
+        tracked_satellite.orbit.period,
+        int(config.frame_count),
+    )
+
+    if config.selection_mode == SATELLITE_TO_BEST_STATION:
+        return scenario, simulate_tracked_satellite_links(
+            scenario=scenario,
+            times=times,
+            tracked_satellite_name=tracked_name,
+            minimum_elevation=math.radians(config.minimum_elevation_deg),
+            link_budget_config=_build_one_way_link_budget_config(config),
+        )
+
+    if config.selection_mode == STATION_TO_BEST_SATELLITE:
+        return scenario, simulate_link_selection(
+            scenario=scenario,
+            times=times,
+            minimum_elevation=math.radians(config.minimum_elevation_deg),
+            selection_mode=STATION_TO_BEST_SATELLITE,
+            tracked_station_name=tracked_station_name,
+            link_budget_config=_build_one_way_link_budget_config(config),
+        )
+
+    return scenario, simulate_link_selection(
         scenario=scenario,
         times=times,
-        tracked_satellite_name=tracked_name,
         minimum_elevation=math.radians(config.minimum_elevation_deg),
-        link_budget_config=link_budget_config,
+        selection_mode=STATION_TO_STATION_BEST_SATELLITE,
+        source_station_name=source_station_name,
+        destination_station_name=destination_station_name,
+        satellite_link_budget_config=_build_satellite_link_budget_config(config),
     )
 
 
@@ -244,6 +336,7 @@ class TkinterSimulationApp:
         self.variables = {}
         self.field_widgets = {}
         self.input_widgets = []
+        self.tracking_widgets = []
         self.custom_widgets = []
         self.custom_sections = []
         self.custom_summary_variable = self.tk.StringVar()
@@ -270,7 +363,8 @@ class TkinterSimulationApp:
         title.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
 
         self._add_mode_controls(frame, start_row=1)
-        next_row = self._add_field_controls(frame, start_row=3)
+        next_row = self._add_tracking_controls(frame, start_row=3)
+        next_row = self._add_field_controls(frame, start_row=next_row + 1)
         self._add_buttons(frame, start_row=next_row)
 
     def _add_mode_controls(self, frame, start_row):
@@ -306,6 +400,40 @@ class TkinterSimulationApp:
             command=self._sync_mode_fields,
         ).grid(row=0, column=2, sticky="w", padx=(12, 0))
 
+    def _add_tracking_controls(self, frame, start_row):
+        ttk = __import__("tkinter.ttk", fromlist=["ttk"])
+
+        self.variables["selection_mode"] = self.tk.StringVar(
+            value=SATELLITE_TO_BEST_STATION
+        )
+        label = ttk.Label(frame, text=T["tracking_mode"])
+        label.grid(row=start_row, column=0, sticky="w")
+        tracking_frame = ttk.Frame(frame)
+        tracking_frame.grid(row=start_row, column=1, sticky="w")
+        options = (
+            (T["satellite_to_best_station"], SATELLITE_TO_BEST_STATION),
+            (T["station_to_best_satellite"], STATION_TO_BEST_SATELLITE),
+            (
+                T["station_to_station_best_satellite"],
+                STATION_TO_STATION_BEST_SATELLITE,
+            ),
+        )
+
+        for index, (text, value) in enumerate(options):
+            button = ttk.Radiobutton(
+                tracking_frame,
+                text=text,
+                value=value,
+                variable=self.variables["selection_mode"],
+                command=self._sync_mode_fields,
+            )
+            button.grid(row=index, column=0, sticky="w")
+            self.tracking_widgets.append(button)
+
+        self.tracking_widgets.append(label)
+
+        return start_row + len(options)
+
     def _add_field_controls(self, frame, start_row):
         ttk = __import__("tkinter.ttk", fromlist=["ttk"])
 
@@ -313,13 +441,30 @@ class TkinterSimulationApp:
             ("satellite_count", T["satellites"], "6"),
             ("station_count", T["stations"], "10"),
             ("tracked_satellite_name", T["tracked"], "SAT-1"),
+            ("tracked_station_name", T["tracked_station"], "Brasilia"),
+            ("source_station_name", T["source_station"], "Brasilia"),
+            ("destination_station_name", T["destination_station"], "Washington DC"),
             ("minimum_elevation_deg", T["min_elevation"], "5"),
             ("eirp_dbw", T["eirp"], "44"),
+            ("uplink_eirp_dbw", T["uplink_eirp"], "44"),
+            ("downlink_eirp_dbw", T["downlink_eirp"], "44"),
             ("frequency_ghz", T["frequency"], "12"),
+            ("uplink_frequency_ghz", T["uplink_frequency"], "14"),
+            ("downlink_frequency_ghz", T["downlink_frequency"], "12"),
             ("bandwidth_mhz", T["bandwidth"], "36"),
             ("rx_gain_dbi", T["rx_gain"], "35"),
+            ("satellite_rx_gain_dbi", T["satellite_rx_gain"], "20"),
+            ("destination_rx_gain_dbi", T["destination_rx_gain"], "35"),
             ("noise_temperature_k", T["noise_temperature"], "500"),
+            ("satellite_noise_temperature_k", T["satellite_noise_temperature"], "500"),
+            (
+                "destination_noise_temperature_k",
+                T["destination_noise_temperature"],
+                "500",
+            ),
             ("losses_db", T["losses"], "1"),
+            ("satellite_losses_db", T["satellite_losses"], "1"),
+            ("destination_losses_db", T["destination_losses"], "1"),
             ("frame_count", T["frames"], "160"),
             ("interval_ms", T["interval"], "180"),
         )
@@ -474,14 +619,34 @@ class TkinterSimulationApp:
             satellite_count=read_int("satellite_count"),
             station_count=read_int("station_count"),
             seed=42,
+            selection_mode=self.variables["selection_mode"].get(),
             tracked_satellite_name=self.variables["tracked_satellite_name"].get(),
+            tracked_station_name=self.variables["tracked_station_name"].get(),
+            source_station_name=self.variables["source_station_name"].get(),
+            destination_station_name=(
+                self.variables["destination_station_name"].get()
+            ),
             minimum_elevation_deg=read_float("minimum_elevation_deg"),
             eirp_dbw=read_float("eirp_dbw"),
+            uplink_eirp_dbw=read_float("uplink_eirp_dbw"),
+            downlink_eirp_dbw=read_float("downlink_eirp_dbw"),
             frequency_ghz=read_float("frequency_ghz"),
+            uplink_frequency_ghz=read_float("uplink_frequency_ghz"),
+            downlink_frequency_ghz=read_float("downlink_frequency_ghz"),
             bandwidth_mhz=read_float("bandwidth_mhz"),
             rx_gain_dbi=read_float("rx_gain_dbi"),
+            satellite_rx_gain_dbi=read_float("satellite_rx_gain_dbi"),
+            destination_rx_gain_dbi=read_float("destination_rx_gain_dbi"),
             noise_temperature_k=read_float("noise_temperature_k"),
+            satellite_noise_temperature_k=read_float(
+                "satellite_noise_temperature_k"
+            ),
+            destination_noise_temperature_k=read_float(
+                "destination_noise_temperature_k"
+            ),
             losses_db=read_float("losses_db"),
+            satellite_losses_db=read_float("satellite_losses_db"),
+            destination_losses_db=read_float("destination_losses_db"),
             frame_count=read_int("frame_count"),
             interval_ms=read_int("interval_ms"),
             custom_satellites=tuple(self.custom_satellites),
@@ -490,6 +655,7 @@ class TkinterSimulationApp:
 
     def _sync_mode_fields(self):
         mode = self.variables["mode"].get()
+        selection_mode = self.variables["selection_mode"].get()
         state_by_key = {
             key: "disabled"
             for key in self.field_widgets
@@ -502,17 +668,54 @@ class TkinterSimulationApp:
             }
         elif mode == "custom":
             state_by_key.update({
-                "tracked_satellite_name": "normal",
-                "minimum_elevation_deg": "normal",
-                "eirp_dbw": "normal",
-                "frequency_ghz": "normal",
-                "bandwidth_mhz": "normal",
-                "rx_gain_dbi": "normal",
-                "noise_temperature_k": "normal",
-                "losses_db": "normal",
-                "frame_count": "normal",
-                "interval_ms": "normal",
+                key: "normal"
+                for key in self.field_widgets
+                if key not in ("satellite_count", "station_count")
             })
+
+        if mode in ("random", "custom"):
+            single_link_fields = {
+                "eirp_dbw",
+                "frequency_ghz",
+                "rx_gain_dbi",
+                "noise_temperature_k",
+                "losses_db",
+            }
+            satellite_link_fields = {
+                "uplink_eirp_dbw",
+                "downlink_eirp_dbw",
+                "uplink_frequency_ghz",
+                "downlink_frequency_ghz",
+                "satellite_rx_gain_dbi",
+                "destination_rx_gain_dbi",
+                "satellite_noise_temperature_k",
+                "destination_noise_temperature_k",
+                "satellite_losses_db",
+                "destination_losses_db",
+            }
+            target_fields = {
+                "tracked_satellite_name",
+                "tracked_station_name",
+                "source_station_name",
+                "destination_station_name",
+            }
+
+            for key in single_link_fields | satellite_link_fields | target_fields:
+                state_by_key[key] = "disabled"
+
+            if selection_mode == SATELLITE_TO_BEST_STATION:
+                state_by_key["tracked_satellite_name"] = "normal"
+                for key in single_link_fields:
+                    state_by_key[key] = "normal"
+            elif selection_mode == STATION_TO_BEST_SATELLITE:
+                state_by_key["tracked_station_name"] = "normal"
+                for key in single_link_fields:
+                    state_by_key[key] = "normal"
+            else:
+                state_by_key["source_station_name"] = "normal"
+                state_by_key["destination_station_name"] = "normal"
+                for key in satellite_link_fields:
+                    state_by_key[key] = "normal"
 
         for key, widgets in self.field_widgets.items():
             for widget in widgets:

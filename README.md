@@ -658,18 +658,18 @@ work.
 
 ---
 
-## Version 0.6 — Link Selection Policies
+## Version 0.6 — Link Selection Policies ✅
 
-- [ ] Generalize link selection beyond the current tracked-satellite workflow
-- [ ] Track one satellite and select the visible ground station with best C/N
-- [ ] Track one ground station and select the visible satellite with best C/N
-- [ ] Track two ground stations and select the visible satellite that gives the
+- [x] Generalize link selection beyond the current tracked-satellite workflow
+- [x] Track one satellite and select the visible ground station with best C/N
+- [x] Track one ground station and select the visible satellite with best C/N
+- [x] Track two ground stations and select the visible satellite that gives the
       best station-to-station link
-- [ ] Use highest C/N when link-budget inputs are available
-- [ ] Fall back to shortest slant range when no link budget is configured
-- [ ] Return telemetry with selection mode, selected satellite/station, distance,
+- [x] Use highest C/N when link-budget inputs are available
+- [x] Fall back to shortest slant range when no link budget is configured
+- [x] Return telemetry with selection mode, selected satellite/station, distance,
       elevation, visibility, and C/N
-- [ ] Add Portuguese UI controls for selection mode and station/satellite targets
+- [x] Add Portuguese UI controls for selection mode and station/satellite targets
 
 ---
 

@@ -40,7 +40,7 @@ the future user interface.
 
 ## 5. Link Selection Policies
 
-- Generalize the current tracked-satellite link selection into explicit
+- Generalized the current tracked-satellite link selection into explicit
   selection modes.
 - Support satellite-to-best-station, station-to-best-satellite, and
   station-to-station-through-best-satellite workflows.

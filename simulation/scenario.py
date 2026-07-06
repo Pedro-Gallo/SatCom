@@ -8,6 +8,9 @@ from models.ground_station import GroundStation
 from models.orbit import KeplerianOrbit
 
 MAX_RANDOM_OBJECTS = 30
+EXAMPLE_MEO_ALTITUDES_M = (10_000e3, 11_500e3, 13_000e3)
+RANDOM_MEO_MIN_ALTITUDE_M = 8_000e3
+RANDOM_MEO_MAX_ALTITUDE_M = 14_000e3
 
 
 @dataclass(frozen=True)
@@ -77,7 +80,7 @@ def build_example_constellation() -> Constellation:
         SimulatedSatellite(
             name="SAT-1",
             orbit=KeplerianOrbit(
-                semi_major_axis=EARTH_RADIUS + 900e3,
+                semi_major_axis=EARTH_RADIUS + EXAMPLE_MEO_ALTITUDES_M[0],
                 eccentricity=0.001,
                 inclination=_deg(53.0),
                 raan=_deg(25.0),
@@ -88,7 +91,7 @@ def build_example_constellation() -> Constellation:
         SimulatedSatellite(
             name="SAT-2",
             orbit=KeplerianOrbit(
-                semi_major_axis=EARTH_RADIUS + 650e3,
+                semi_major_axis=EARTH_RADIUS + EXAMPLE_MEO_ALTITUDES_M[1],
                 eccentricity=0.003,
                 inclination=_deg(48.0),
                 raan=_deg(145.0),
@@ -99,7 +102,7 @@ def build_example_constellation() -> Constellation:
         SimulatedSatellite(
             name="SAT-3",
             orbit=KeplerianOrbit(
-                semi_major_axis=EARTH_RADIUS + 720e3,
+                semi_major_axis=EARTH_RADIUS + EXAMPLE_MEO_ALTITUDES_M[2],
                 eccentricity=0.005,
                 inclination=_deg(62.0),
                 raan=_deg(260.0),
@@ -216,7 +219,10 @@ def build_random_constellation(count: int, seed: int = 42) -> Constellation:
     satellites = []
 
     for index in range(count):
-        altitude_m = rng.uniform(500e3, 1_200e3)
+        altitude_m = rng.uniform(
+            RANDOM_MEO_MIN_ALTITUDE_M,
+            RANDOM_MEO_MAX_ALTITUDE_M,
+        )
         satellites.append(
             SimulatedSatellite(
                 name=f"SAT-{index + 1}",
