@@ -51,10 +51,17 @@ the future user interface.
 
 ## 6. Physical Antenna Inputs
 
-- Keep direct antenna gain inputs for compatibility with class examples.
-- Add antenna diameter and efficiency inputs for parabolic antennas.
-- Use the existing `parabolic_antenna_gain_dbi` helper as the first gain model.
-- Apply physical antenna inputs to RX first, then evaluate TX/EIRP support.
+- Direct antenna gain inputs remain available for compatibility with class
+  examples.
+- The UI can calculate RX gain from parabolic antenna diameter, efficiency, and
+  link frequency.
+- The existing `parabolic_antenna_gain_dbi` helper is the first gain model.
+- Physical RX gain inputs apply to one-way links, satellite receivers, and
+  destination receivers.
+- The UI keeps EIRP as the main input and offers a compact calculator dialog for
+  TX power, TX antenna gain, and transmitter losses.
+- Deeper TX/EIRP component modeling remains future work for report-grade
+  transmitter breakdowns.
 
 ## 7. ITU Rain Attenuation
 

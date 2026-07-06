@@ -2,9 +2,13 @@ import math
 
 import pytest
 
+from communications.radio_math import parabolic_antenna_gain_dbi
 from geometry.utils import EARTH_RADIUS
 from ui.strings import PT_BR, REQUIRED_KEYS
 from ui.tkinter_app import (
+    ANTENNA_GAIN_PARABOLIC,
+    AntennaGainInput,
+    EirpInput,
     UiConfig,
     UiGroundStationInput,
     UiSatelliteInput,
@@ -12,8 +16,10 @@ from ui.tkinter_app import (
     _build_satellite_link_budget_config,
     build_ui_samples,
     build_ui_scenario,
+    calculate_eirp_dbw,
     remove_custom_item,
     replace_custom_item,
+    resolve_receiver_gain_dbi,
     scenario_object_names,
     summarize_samples,
 )
@@ -235,6 +241,165 @@ def test_ui_builds_one_way_link_budget_config():
     assert config.path_losses.miscellaneous_loss_db == 2
 
 
+def test_ui_resolves_direct_receiver_gain():
+    gain = resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method="direct",
+            gain_dbi=33,
+            diameter_m=1.2,
+            efficiency=0.6,
+        ),
+        frequency_hz=12e9,
+    )
+
+    assert gain == 33
+
+
+def test_ui_resolves_parabolic_receiver_gain():
+    gain = resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method=ANTENNA_GAIN_PARABOLIC,
+            gain_dbi=0,
+            diameter_m=1.4,
+            efficiency=0.55,
+        ),
+        frequency_hz=12e9,
+    )
+
+    expected = parabolic_antenna_gain_dbi(
+        diameter_m=1.4,
+        efficiency=0.55,
+        frequency_hz=12e9,
+    )
+    assert gain == pytest.approx(expected)
+
+
+def test_ui_resolves_portuguese_parabolic_receiver_gain_method():
+    gain = resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method=PT_BR["gain_method_parabolic"],
+            gain_dbi=0,
+            diameter_m=1.0,
+            efficiency=0.6,
+        ),
+        frequency_hz=12e9,
+    )
+
+    expected = parabolic_antenna_gain_dbi(
+        diameter_m=1.0,
+        efficiency=0.6,
+        frequency_hz=12e9,
+    )
+    assert gain == pytest.approx(expected)
+
+
+def test_ui_rejects_invalid_parabolic_receiver_gain_inputs():
+    with pytest.raises(ValueError, match="diameter"):
+        resolve_receiver_gain_dbi(
+            AntennaGainInput(
+                method=ANTENNA_GAIN_PARABOLIC,
+                gain_dbi=0,
+                diameter_m=0,
+                efficiency=0.6,
+            ),
+            frequency_hz=12e9,
+        )
+
+    with pytest.raises(ValueError, match="efficiency"):
+        resolve_receiver_gain_dbi(
+            AntennaGainInput(
+                method=ANTENNA_GAIN_PARABOLIC,
+                gain_dbi=0,
+                diameter_m=1,
+                efficiency=1.2,
+            ),
+            frequency_hz=12e9,
+        )
+
+    with pytest.raises(ValueError, match="frequency"):
+        resolve_receiver_gain_dbi(
+            AntennaGainInput(
+                method=ANTENNA_GAIN_PARABOLIC,
+                gain_dbi=0,
+                diameter_m=1,
+                efficiency=0.6,
+            ),
+            frequency_hz=0,
+        )
+
+
+def test_ui_calculates_eirp_with_direct_gain():
+    eirp = calculate_eirp_dbw(
+        EirpInput(
+            transmit_power_dbw=20,
+            antenna=AntennaGainInput(
+                method="direct",
+                gain_dbi=35,
+                diameter_m=1.2,
+                efficiency=0.6,
+            ),
+            frequency_hz=12e9,
+            losses_db=2,
+        )
+    )
+
+    assert eirp == 53
+
+
+def test_ui_calculates_eirp_with_parabolic_gain():
+    eirp = calculate_eirp_dbw(
+        EirpInput(
+            transmit_power_dbw=20,
+            antenna=AntennaGainInput(
+                method=ANTENNA_GAIN_PARABOLIC,
+                gain_dbi=0,
+                diameter_m=1.2,
+                efficiency=0.6,
+            ),
+            frequency_hz=12e9,
+            losses_db=2,
+        )
+    )
+
+    expected = 20 + parabolic_antenna_gain_dbi(
+        diameter_m=1.2,
+        efficiency=0.6,
+        frequency_hz=12e9,
+    ) - 2
+    assert eirp == pytest.approx(expected)
+
+
+def test_ui_rejects_negative_eirp_losses():
+    with pytest.raises(ValueError, match="losses"):
+        calculate_eirp_dbw(
+            EirpInput(
+                transmit_power_dbw=20,
+                antenna=AntennaGainInput(method="direct", gain_dbi=35),
+                frequency_hz=12e9,
+                losses_db=-1,
+            )
+        )
+
+
+def test_ui_builds_one_way_link_budget_config_with_parabolic_gain():
+    config = _build_one_way_link_budget_config(
+        UiConfig(
+            frequency_ghz=12,
+            rx_gain_method=ANTENNA_GAIN_PARABOLIC,
+            rx_gain_dbi=0,
+            rx_antenna_diameter_m=1.2,
+            rx_antenna_efficiency=0.6,
+        )
+    )
+
+    expected = parabolic_antenna_gain_dbi(
+        diameter_m=1.2,
+        efficiency=0.6,
+        frequency_hz=12e9,
+    )
+    assert config.receiver.antenna_gain_dbi == pytest.approx(expected)
+
+
 def test_ui_builds_satellite_link_budget_config():
     config = _build_satellite_link_budget_config(
         UiConfig(
@@ -261,6 +426,40 @@ def test_ui_builds_satellite_link_budget_config():
     assert config.satellite_receiver.losses_db == 1.5
     assert config.ground_receiver.antenna_gain_dbi == 35
     assert config.ground_receiver.losses_db == 2.5
+
+
+def test_ui_builds_satellite_link_budget_config_with_parabolic_gains():
+    config = _build_satellite_link_budget_config(
+        UiConfig(
+            uplink_frequency_ghz=14,
+            downlink_frequency_ghz=12,
+            satellite_rx_gain_method=ANTENNA_GAIN_PARABOLIC,
+            satellite_rx_gain_dbi=0,
+            satellite_rx_antenna_diameter_m=0.8,
+            satellite_rx_antenna_efficiency=0.55,
+            destination_rx_gain_method=ANTENNA_GAIN_PARABOLIC,
+            destination_rx_gain_dbi=0,
+            destination_rx_antenna_diameter_m=1.2,
+            destination_rx_antenna_efficiency=0.6,
+        )
+    )
+
+    expected_satellite_gain = parabolic_antenna_gain_dbi(
+        diameter_m=0.8,
+        efficiency=0.55,
+        frequency_hz=14e9,
+    )
+    expected_destination_gain = parabolic_antenna_gain_dbi(
+        diameter_m=1.2,
+        efficiency=0.6,
+        frequency_hz=12e9,
+    )
+    assert config.satellite_receiver.antenna_gain_dbi == pytest.approx(
+        expected_satellite_gain
+    )
+    assert config.ground_receiver.antenna_gain_dbi == pytest.approx(
+        expected_destination_gain
+    )
 
 
 def test_ui_replaces_custom_item():

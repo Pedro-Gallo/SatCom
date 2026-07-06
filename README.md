@@ -102,6 +102,7 @@ Implemented parameters:
 
 - Transmit power
 - Antenna gain
+- Optional UI EIRP calculator from TX power, antenna gain, and TX losses
 - Filter losses
 - Amplifier gains
 - Modulator losses
@@ -114,6 +115,7 @@ Implemented parameters:
 ### Receiver
 
 - Antenna gain
+- Parabolic antenna gain from diameter, efficiency, and frequency
 - Receiver losses
 - System noise temperature
 - Noise power calculation
@@ -673,14 +675,18 @@ work.
 
 ---
 
-## Version 0.7 — Physical Antenna Inputs
+## Version 0.7 — Physical Antenna Inputs ✅
 
-- [ ] Reuse the existing parabolic antenna gain calculation
-- [ ] Let the UI calculate RX gain from antenna diameter, efficiency, and
+- [x] Reuse the existing parabolic antenna gain calculation
+- [x] Let the UI calculate RX gain from antenna diameter, efficiency, and
       frequency
-- [ ] Keep direct gain input available for class examples and comparisons
-- [ ] Consider applying the same physical antenna inputs to TX/EIRP after RX is
-      stable
+- [x] Keep direct gain input available for class examples and comparisons
+- [x] Apply physical antenna inputs to one-way RX, satellite RX, and destination
+      RX in station-to-station links
+- [x] Add a compact UI assistant to calculate EIRP from TX power, TX antenna
+      gain, and transmitter losses
+- [ ] Promote TX physical inputs into reusable communication-domain models if a
+      later version needs report-grade transmitter breakdowns
 
 ---
 

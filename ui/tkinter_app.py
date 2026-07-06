@@ -1,10 +1,12 @@
 import math
 import os
+import unicodedata
 from dataclasses import dataclass
 
 import numpy as np
 
 from communications.receiver import Receiver
+from communications.radio_math import parabolic_antenna_gain_dbi
 from communications.satellite_link import PathLosses
 from geometry.utils import EARTH_RADIUS
 from models.ground_station import GroundStation
@@ -31,6 +33,9 @@ from ui.strings import PT_BR as T
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/satcom-matplotlib")
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
+ANTENNA_GAIN_DIRECT = "direct"
+ANTENNA_GAIN_PARABOLIC = "parabolic"
+
 
 @dataclass(frozen=True)
 class UiSatelliteInput:
@@ -48,6 +53,22 @@ class UiGroundStationInput:
     name: str
     latitude_deg: float
     longitude_deg: float
+
+
+@dataclass(frozen=True)
+class AntennaGainInput:
+    method: str = ANTENNA_GAIN_DIRECT
+    gain_dbi: float = 35.0
+    diameter_m: float = 1.2
+    efficiency: float = 0.6
+
+
+@dataclass(frozen=True)
+class EirpInput:
+    transmit_power_dbw: float = 20.0
+    antenna: AntennaGainInput = AntennaGainInput()
+    frequency_hz: float = 12e9
+    losses_db: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -69,9 +90,18 @@ class UiConfig:
     uplink_frequency_ghz: float = 14.0
     downlink_frequency_ghz: float = 12.0
     bandwidth_mhz: float = 36.0
+    rx_gain_method: str = ANTENNA_GAIN_DIRECT
     rx_gain_dbi: float = 35.0
+    rx_antenna_diameter_m: float = 1.2
+    rx_antenna_efficiency: float = 0.6
+    satellite_rx_gain_method: str = ANTENNA_GAIN_DIRECT
     satellite_rx_gain_dbi: float = 20.0
+    satellite_rx_antenna_diameter_m: float = 0.6
+    satellite_rx_antenna_efficiency: float = 0.6
+    destination_rx_gain_method: str = ANTENNA_GAIN_DIRECT
     destination_rx_gain_dbi: float = 35.0
+    destination_rx_antenna_diameter_m: float = 1.2
+    destination_rx_antenna_efficiency: float = 0.6
     noise_temperature_k: float = 500.0
     satellite_noise_temperature_k: float = 500.0
     destination_noise_temperature_k: float = 500.0
@@ -203,13 +233,91 @@ def _valid_or_first(name, names, fallback_index=0):
     return names[min(fallback_index, len(names) - 1)]
 
 
+def normalize_antenna_gain_method(method):
+    normalized = method.strip().lower()
+    normalized = "".join(
+        character
+        for character in unicodedata.normalize("NFD", normalized)
+        if unicodedata.category(character) != "Mn"
+    )
+
+    if normalized in ("direct", "direto", "ganho direto"):
+        return ANTENNA_GAIN_DIRECT
+
+    if normalized in ("parabolic", "parabolica", "parabola"):
+        return ANTENNA_GAIN_PARABOLIC
+
+    raise ValueError(f"{T['invalid_antenna_gain_method']}: {method}")
+
+
+def resolve_receiver_gain_dbi(antenna, frequency_hz):
+    method = normalize_antenna_gain_method(antenna.method)
+
+    if method == ANTENNA_GAIN_DIRECT:
+        return antenna.gain_dbi
+
+    return parabolic_antenna_gain_dbi(
+        diameter_m=antenna.diameter_m,
+        efficiency=antenna.efficiency,
+        frequency_hz=frequency_hz,
+    )
+
+
+def calculate_eirp_dbw(eirp_input):
+    antenna_gain_dbi = resolve_receiver_gain_dbi(
+        eirp_input.antenna,
+        frequency_hz=eirp_input.frequency_hz,
+    )
+
+    if eirp_input.losses_db < 0:
+        raise ValueError("losses_db must be non-negative")
+
+    return eirp_input.transmit_power_dbw + antenna_gain_dbi - eirp_input.losses_db
+
+
+def _one_way_receiver_gain(config):
+    return resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method=config.rx_gain_method,
+            gain_dbi=config.rx_gain_dbi,
+            diameter_m=config.rx_antenna_diameter_m,
+            efficiency=config.rx_antenna_efficiency,
+        ),
+        frequency_hz=config.frequency_ghz * 1e9,
+    )
+
+
+def _satellite_receiver_gain(config):
+    return resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method=config.satellite_rx_gain_method,
+            gain_dbi=config.satellite_rx_gain_dbi,
+            diameter_m=config.satellite_rx_antenna_diameter_m,
+            efficiency=config.satellite_rx_antenna_efficiency,
+        ),
+        frequency_hz=config.uplink_frequency_ghz * 1e9,
+    )
+
+
+def _destination_receiver_gain(config):
+    return resolve_receiver_gain_dbi(
+        AntennaGainInput(
+            method=config.destination_rx_gain_method,
+            gain_dbi=config.destination_rx_gain_dbi,
+            diameter_m=config.destination_rx_antenna_diameter_m,
+            efficiency=config.destination_rx_antenna_efficiency,
+        ),
+        frequency_hz=config.downlink_frequency_ghz * 1e9,
+    )
+
+
 def _build_one_way_link_budget_config(config: UiConfig):
     return LinkBudgetConfig(
         eirp_dbw=config.eirp_dbw,
         frequency_hz=config.frequency_ghz * 1e9,
         bandwidth_hz=config.bandwidth_mhz * 1e6,
         receiver=Receiver(
-            antenna_gain_dbi=config.rx_gain_dbi,
+            antenna_gain_dbi=_one_way_receiver_gain(config),
             system_noise_temperature_k=config.noise_temperature_k,
         ),
         path_losses=PathLosses(miscellaneous_loss_db=config.losses_db),
@@ -224,12 +332,12 @@ def _build_satellite_link_budget_config(config: UiConfig):
         downlink_frequency_hz=config.downlink_frequency_ghz * 1e9,
         bandwidth_hz=config.bandwidth_mhz * 1e6,
         satellite_receiver=Receiver(
-            antenna_gain_dbi=config.satellite_rx_gain_dbi,
+            antenna_gain_dbi=_satellite_receiver_gain(config),
             system_noise_temperature_k=config.satellite_noise_temperature_k,
             losses_db=config.satellite_losses_db,
         ),
         ground_receiver=Receiver(
-            antenna_gain_dbi=config.destination_rx_gain_dbi,
+            antenna_gain_dbi=_destination_receiver_gain(config),
             system_noise_temperature_k=config.destination_noise_temperature_k,
             losses_db=config.destination_losses_db,
         ),
@@ -337,6 +445,8 @@ class TkinterSimulationApp:
         self.field_widgets = {}
         self.input_widgets = []
         self.tracking_widgets = []
+        self.eirp_buttons = {}
+        self.antenna_gain_buttons = {}
         self.custom_widgets = []
         self.custom_sections = []
         self.custom_summary_variable = self.tk.StringVar()
@@ -468,20 +578,98 @@ class TkinterSimulationApp:
             ("frame_count", T["frames"], "160"),
             ("interval_ms", T["interval"], "180"),
         )
-        row = start_row
-        for key, label, initial in fields:
-            label_widget = ttk.Label(frame, text=label)
-            label_widget.grid(row=row, column=0, sticky="w")
+
+        parameter_frame = ttk.Frame(frame)
+        parameter_frame.grid(
+            row=start_row,
+            column=0,
+            columnspan=2,
+            sticky="nsew",
+            pady=(4, 0),
+        )
+        parameter_frame.columnconfigure(1, weight=1)
+        parameter_frame.columnconfigure(3, weight=1)
+
+        def field_position(index):
+            return index // 2, (index % 2) * 2
+
+        for index, (key, label, initial) in enumerate(fields):
+            row, column = field_position(index)
+            label_widget = ttk.Label(parameter_frame, text=label)
+            label_widget.grid(row=row, column=column, sticky="w", padx=(0, 4))
             variable = self.tk.StringVar(value=initial)
             self.variables[key] = variable
-            entry = ttk.Entry(frame, textvariable=variable, width=16)
-            entry.grid(row=row, column=1, sticky="ew", pady=2)
-            self.input_widgets.extend([label_widget, entry])
-            self.field_widgets[key] = (label_widget, entry)
-            row += 1
+            if key in {"eirp_dbw", "uplink_eirp_dbw", "downlink_eirp_dbw"}:
+                field_frame = ttk.Frame(parameter_frame)
+                field_frame.grid(
+                    row=row,
+                    column=column + 1,
+                    sticky="ew",
+                    padx=(0, 14),
+                    pady=2,
+                )
+                entry = ttk.Entry(field_frame, textvariable=variable, width=12)
+                entry.grid(row=0, column=0, sticky="ew")
+                button = ttk.Button(
+                    field_frame,
+                    text=T["calculate"],
+                    command=lambda target_key=key: self._open_eirp_dialog(
+                        target_key
+                    ),
+                )
+                button.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+                field_frame.columnconfigure(0, weight=1)
+                self.eirp_buttons[key] = button
+                self.input_widgets.extend([label_widget, field_frame])
+                self.field_widgets[key] = (label_widget, entry, button)
+            elif key in {
+                "rx_gain_dbi",
+                "satellite_rx_gain_dbi",
+                "destination_rx_gain_dbi",
+            }:
+                field_frame = ttk.Frame(parameter_frame)
+                field_frame.grid(
+                    row=row,
+                    column=column + 1,
+                    sticky="ew",
+                    padx=(0, 14),
+                    pady=2,
+                )
+                entry = ttk.Entry(field_frame, textvariable=variable, width=12)
+                entry.grid(row=0, column=0, sticky="ew")
+                button = ttk.Button(
+                    field_frame,
+                    text=T["calculate"],
+                    command=lambda target_key=key: self._open_antenna_gain_dialog(
+                        target_key
+                    ),
+                )
+                button.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+                field_frame.columnconfigure(0, weight=1)
+                self.antenna_gain_buttons[key] = button
+                self.input_widgets.extend([label_widget, field_frame])
+                self.field_widgets[key] = (label_widget, entry, button)
+            else:
+                entry = ttk.Entry(parameter_frame, textvariable=variable, width=16)
+                entry.grid(
+                    row=row,
+                    column=column + 1,
+                    sticky="ew",
+                    padx=(0, 14),
+                    pady=2,
+                )
+                self.input_widgets.extend([label_widget, entry])
+                self.field_widgets[key] = (label_widget, entry)
 
+        custom_row = start_row + 1
         custom_frame = ttk.Frame(frame)
-        custom_frame.grid(row=row, column=0, columnspan=2, sticky="nsew", pady=(8, 0))
+        custom_frame.grid(
+            row=custom_row,
+            column=0,
+            columnspan=2,
+            sticky="nsew",
+            pady=(8, 0),
+        )
         satellite_button = ttk.Button(
             custom_frame,
             text=T["add_satellite"],
@@ -524,7 +712,13 @@ class TkinterSimulationApp:
             frame,
             textvariable=self.custom_summary_variable,
         )
-        summary_label.grid(row=row + 1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        summary_label.grid(
+            row=custom_row + 1,
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(4, 0),
+        )
         self.custom_widgets.extend([
             satellite_button,
             station_button,
@@ -537,7 +731,7 @@ class TkinterSimulationApp:
         frame.columnconfigure(1, weight=1)
         self._sync_mode_fields()
 
-        return row + 2
+        return custom_row + 2
 
     def _add_custom_list_controls(
         self,
@@ -788,6 +982,215 @@ class TkinterSimulationApp:
         index = min(selected, len(items) - 1)
         listbox.selection_set(index)
         listbox.activate(index)
+
+    def _open_eirp_dialog(self, target_key):
+        from tkinter import messagebox
+
+        ttk = __import__("tkinter.ttk", fromlist=["ttk"])
+        dialog = self.tk.Toplevel(self.root)
+        dialog.title(T["eirp_calculator"])
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        frequency_key = {
+            "eirp_dbw": "frequency_ghz",
+            "uplink_eirp_dbw": "uplink_frequency_ghz",
+            "downlink_eirp_dbw": "downlink_frequency_ghz",
+        }[target_key]
+
+        frame = ttk.Frame(dialog, padding=12)
+        frame.grid(row=0, column=0, sticky="nsew")
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(0, weight=1)
+
+        fields = (
+            ("transmit_power_dbw", T["tx_power_dbw"], "20"),
+            ("gain_method", T["tx_gain_method"], T["gain_method_direct"]),
+            ("tx_gain_dbi", T["tx_gain"], "35"),
+            ("tx_antenna_diameter_m", T["tx_antenna_diameter"], "1.2"),
+            ("tx_antenna_efficiency", T["tx_antenna_efficiency"], "0.6"),
+            ("frequency_ghz", T["frequency"], self.variables[frequency_key].get()),
+            ("tx_losses_db", T["tx_losses"], "0"),
+        )
+        variables = {}
+        for row, (key, label, initial) in enumerate(fields):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w")
+            variable = self.tk.StringVar(value=initial)
+            variables[key] = variable
+            ttk.Entry(frame, textvariable=variable, width=18).grid(
+                row=row,
+                column=1,
+                sticky="ew",
+                pady=2,
+            )
+
+        result_variable = self.tk.StringVar(value="")
+        ttk.Label(frame, textvariable=result_variable).grid(
+            row=len(fields),
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(8, 0),
+        )
+
+        def read_float(key):
+            try:
+                return float(variables[key].get())
+            except ValueError as exc:
+                raise ValueError(f"{T['invalid_value']}: {key}") from exc
+
+        def build_eirp_input():
+            return EirpInput(
+                transmit_power_dbw=read_float("transmit_power_dbw"),
+                antenna=AntennaGainInput(
+                    method=variables["gain_method"].get(),
+                    gain_dbi=read_float("tx_gain_dbi"),
+                    diameter_m=read_float("tx_antenna_diameter_m"),
+                    efficiency=read_float("tx_antenna_efficiency"),
+                ),
+                frequency_hz=read_float("frequency_ghz") * 1e9,
+                losses_db=read_float("tx_losses_db"),
+            )
+
+        def calculate_and_apply():
+            try:
+                eirp_dbw = calculate_eirp_dbw(build_eirp_input())
+            except ValueError as exc:
+                messagebox.showerror(
+                    T["input_error"],
+                    f"{exc}\n{T['fallback_hint']}",
+                    parent=dialog,
+                )
+                return
+
+            self.variables[target_key].set(f"{eirp_dbw:.2f}")
+            result_variable.set(T["eirp_result"].format(eirp=eirp_dbw))
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(
+            row=len(fields) + 1,
+            column=0,
+            columnspan=2,
+            sticky="ew",
+            pady=(10, 0),
+        )
+        ttk.Button(
+            buttons,
+            text=T["apply"],
+            command=calculate_and_apply,
+        ).grid(row=0, column=0, sticky="ew")
+        ttk.Button(
+            buttons,
+            text=T["cancel"],
+            command=dialog.destroy,
+        ).grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        buttons.columnconfigure(0, weight=1)
+        buttons.columnconfigure(1, weight=1)
+        frame.columnconfigure(1, weight=1)
+
+        dialog.wait_window()
+
+    def _open_antenna_gain_dialog(self, target_key):
+        from tkinter import messagebox
+
+        ttk = __import__("tkinter.ttk", fromlist=["ttk"])
+        dialog = self.tk.Toplevel(self.root)
+        dialog.title(T["antenna_gain_calculator"])
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        frequency_key = {
+            "rx_gain_dbi": "frequency_ghz",
+            "satellite_rx_gain_dbi": "uplink_frequency_ghz",
+            "destination_rx_gain_dbi": "downlink_frequency_ghz",
+        }[target_key]
+
+        frame = ttk.Frame(dialog, padding=12)
+        frame.grid(row=0, column=0, sticky="nsew")
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(0, weight=1)
+
+        fields = (
+            ("gain_method", T["antenna_gain_method"], T["gain_method_parabolic"]),
+            ("gain_dbi", T["antenna_gain_direct"], self.variables[target_key].get()),
+            ("diameter_m", T["antenna_diameter"], "1.2"),
+            ("efficiency", T["antenna_efficiency"], "0.6"),
+            ("frequency_ghz", T["frequency"], self.variables[frequency_key].get()),
+        )
+        variables = {}
+        for row, (key, label, initial) in enumerate(fields):
+            ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w")
+            variable = self.tk.StringVar(value=initial)
+            variables[key] = variable
+            ttk.Entry(frame, textvariable=variable, width=18).grid(
+                row=row,
+                column=1,
+                sticky="ew",
+                pady=2,
+            )
+
+        result_variable = self.tk.StringVar(value="")
+        ttk.Label(frame, textvariable=result_variable).grid(
+            row=len(fields),
+            column=0,
+            columnspan=2,
+            sticky="w",
+            pady=(8, 0),
+        )
+
+        def read_float(key):
+            try:
+                return float(variables[key].get())
+            except ValueError as exc:
+                raise ValueError(f"{T['invalid_value']}: {key}") from exc
+
+        def calculate_and_apply():
+            try:
+                gain_dbi = resolve_receiver_gain_dbi(
+                    AntennaGainInput(
+                        method=variables["gain_method"].get(),
+                        gain_dbi=read_float("gain_dbi"),
+                        diameter_m=read_float("diameter_m"),
+                        efficiency=read_float("efficiency"),
+                    ),
+                    frequency_hz=read_float("frequency_ghz") * 1e9,
+                )
+            except ValueError as exc:
+                messagebox.showerror(
+                    T["input_error"],
+                    f"{exc}\n{T['fallback_hint']}",
+                    parent=dialog,
+                )
+                return
+
+            self.variables[target_key].set(f"{gain_dbi:.2f}")
+            result_variable.set(T["antenna_gain_result"].format(gain=gain_dbi))
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(
+            row=len(fields) + 1,
+            column=0,
+            columnspan=2,
+            sticky="ew",
+            pady=(10, 0),
+        )
+        ttk.Button(
+            buttons,
+            text=T["apply"],
+            command=calculate_and_apply,
+        ).grid(row=0, column=0, sticky="ew")
+        ttk.Button(
+            buttons,
+            text=T["cancel"],
+            command=dialog.destroy,
+        ).grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        buttons.columnconfigure(0, weight=1)
+        buttons.columnconfigure(1, weight=1)
+        frame.columnconfigure(1, weight=1)
+
+        dialog.wait_window()
 
     def _ensure_unique_name(self, name, existing_items, ignored_index=None):
         if not name.strip():
