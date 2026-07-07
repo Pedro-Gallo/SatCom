@@ -41,6 +41,17 @@ def test_ground_station_tracking_example_builds_samples():
     assert any(sample.azimuth_rad is not None for sample in samples)
 
 
+def test_ground_station_tracking_example_uses_duration_minutes():
+    samples = build_ground_station_tracking_samples(
+        frame_count=5,
+        tracked_station_name="Brasilia",
+        duration_minutes=30,
+    )
+
+    assert samples[0].time == 0.0
+    assert samples[-1].time == 30 * 60
+
+
 def test_ground_station_tracking_example_keeps_link_visible():
     samples = build_ground_station_tracking_samples(
         frame_count=500,
@@ -69,6 +80,16 @@ def test_station_to_station_example_builds_samples():
         for sample in samples
         if sample.total_cn_db is not None
     ) > 0
+
+
+def test_station_to_station_example_uses_duration_minutes():
+    samples = build_station_to_station_samples(
+        frame_count=5,
+        duration_minutes=45,
+    )
+
+    assert samples[0].time == 0.0
+    assert samples[-1].time == 45 * 60
 
 
 def test_station_to_station_example_keeps_link_visible():

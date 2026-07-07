@@ -17,6 +17,8 @@ from simulation import (
     STATION_TO_STATION_BEST_SATELLITE,
     SatelliteLinkBudgetConfig,
     build_example_scenario,
+    export_link_samples_csv,
+    export_link_samples_json,
     simulate_link_selection,
 )
 
@@ -64,6 +66,12 @@ def build_parser():
         help="Number of animation frames."
     )
     parser.add_argument(
+        "--duration-min",
+        type=float,
+        default=None,
+        help="Simulation duration in minutes. Defaults to one reference orbit."
+    )
+    parser.add_argument(
         "--interval",
         type=int,
         default=180,
@@ -87,6 +95,8 @@ def build_parser():
         default=None,
         help="Optional intermodulation C/N term in dB."
     )
+    parser.add_argument("--export-csv", help="Optional CSV telemetry output path.")
+    parser.add_argument("--export-json", help="Optional JSON telemetry output path.")
     return parser
 
 
@@ -94,13 +104,19 @@ def build_station_to_station_samples(
     frame_count,
     source_station_name="Brasilia",
     destination_station_name="Washington DC",
+    duration_minutes=None,
     uplink_interference_cn_db=None,
     downlink_interference_cn_db=None,
     intermodulation_cn_db=None,
 ):
     scenario = build_example_scenario()
     reference_satellite = scenario.constellation.satellites[0]
-    times = np.linspace(0, reference_satellite.orbit.period, frame_count)
+    duration_s = (
+        duration_minutes * 60
+        if duration_minutes is not None
+        else reference_satellite.orbit.period
+    )
+    times = np.linspace(0, duration_s, frame_count)
     satellite_link_budget_config = SatelliteLinkBudgetConfig(
         uplink_eirp_dbw=54.0,
         downlink_eirp_dbw=50.0,
@@ -147,15 +163,28 @@ def main():
         frame_count=args.frames,
         source_station_name=args.source_station,
         destination_station_name=args.destination_station,
+        duration_minutes=args.duration_min,
         uplink_interference_cn_db=args.uplink_interference_cn,
         downlink_interference_cn_db=args.downlink_interference_cn,
         intermodulation_cn_db=args.intermodulation_cn,
     )
 
     print(f"Frames: {args.frames}")
+    if args.duration_min is not None:
+        print(f"Duration: {args.duration_min:.2f} min")
     print(f"Interval: {args.interval} ms")
     print(f"Source station: {args.source_station}")
     print(f"Destination station: {args.destination_station}")
+    if args.export_csv:
+        export_link_samples_csv(samples, args.export_csv)
+    if args.export_json:
+        export_link_samples_json(
+            samples,
+            args.export_json,
+            metadata={"example": "animate_station_to_station_link"},
+        )
+    if not show_window and not args.save:
+        return
 
     _, _, animation = animate_constellation_links(
         samples=samples,

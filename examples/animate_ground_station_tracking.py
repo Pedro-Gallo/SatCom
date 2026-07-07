@@ -17,6 +17,8 @@ from simulation import (
     LinkBudgetConfig,
     STATION_TO_BEST_SATELLITE,
     build_example_scenario,
+    export_link_samples_csv,
+    export_link_samples_json,
     simulate_link_selection,
 )
 
@@ -59,21 +61,35 @@ def build_parser():
         help="Number of animation frames."
     )
     parser.add_argument(
+        "--duration-min",
+        type=float,
+        default=None,
+        help="Simulation duration in minutes. Defaults to one reference orbit."
+    )
+    parser.add_argument(
         "--interval",
         type=int,
         default=180,
         help="Delay between animation frames in milliseconds."
     )
+    parser.add_argument("--export-csv", help="Optional CSV telemetry output path.")
+    parser.add_argument("--export-json", help="Optional JSON telemetry output path.")
     return parser
 
 
 def build_ground_station_tracking_samples(
     frame_count,
     tracked_station_name="Brasilia",
+    duration_minutes=None,
 ):
     scenario = build_example_scenario()
     reference_satellite = scenario.constellation.satellites[0]
-    times = np.linspace(0, reference_satellite.orbit.period, frame_count)
+    duration_s = (
+        duration_minutes * 60
+        if duration_minutes is not None
+        else reference_satellite.orbit.period
+    )
+    times = np.linspace(0, duration_s, frame_count)
     link_budget_config = LinkBudgetConfig(
         eirp_dbw=44.0,
         frequency_hz=12e9,
@@ -106,11 +122,24 @@ def main():
     samples = build_ground_station_tracking_samples(
         frame_count=args.frames,
         tracked_station_name=args.tracked_station,
+        duration_minutes=args.duration_min,
     )
 
     print(f"Frames: {args.frames}")
+    if args.duration_min is not None:
+        print(f"Duration: {args.duration_min:.2f} min")
     print(f"Interval: {args.interval} ms")
     print(f"Tracked station: {args.tracked_station}")
+    if args.export_csv:
+        export_link_samples_csv(samples, args.export_csv)
+    if args.export_json:
+        export_link_samples_json(
+            samples,
+            args.export_json,
+            metadata={"example": "animate_ground_station_tracking"},
+        )
+    if not show_window and not args.save:
+        return
 
     _, _, animation = animate_constellation_links(
         samples=samples,

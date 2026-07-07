@@ -1,6 +1,9 @@
 import numpy as np
 
-from examples.link_budget_ku_tdma import calculate_ku_tdma_example
+from examples.link_budget_ku_tdma import (
+    calculate_ku_tdma_example,
+    ku_tdma_example_row,
+)
 
 
 def test_ku_tdma_example_matches_slide_case():
@@ -27,3 +30,13 @@ def test_ku_tdma_example_applies_backoff_when_given():
 
     assert np.isclose(result.output_backoff_db, 0.2, atol=1e-12)
     assert np.isclose(result.link.downlink.eirp_dbw, 43.8, atol=1e-12)
+
+
+def test_ku_tdma_example_row_exports_slide_values():
+    result = calculate_ku_tdma_example()
+    row = ku_tdma_example_row(result)
+
+    assert row["example"] == "ku_tdma"
+    assert np.isclose(row["uplink_cn_db"], 26.41, atol=0.01)
+    assert np.isclose(row["downlink_cn_db"], 24.36, atol=0.01)
+    assert np.isclose(row["total_cn_db"], 22.26, atol=0.01)

@@ -16,6 +16,7 @@ from communications.satellite_link import (
     SatelliteLinkResult,
     calculate_satellite_link,
 )
+from simulation.export import export_rows_csv, export_rows_json
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,24 @@ def calculate_ku_tdma_example(input_backoff_db=0.0):
     )
 
 
+def ku_tdma_example_row(result):
+    return {
+        "example": "ku_tdma",
+        "uplink_frequency_hz": result.uplink_frequency_hz,
+        "downlink_frequency_hz": result.downlink_frequency_hz,
+        "gross_bit_rate_bps": result.gross_bit_rate_bps,
+        "bandwidth_hz": result.bandwidth_hz,
+        "distance_m": result.distance_m,
+        "uplink_ground_gain_dbi": result.uplink_ground_gain_dbi,
+        "downlink_ground_gain_dbi": result.downlink_ground_gain_dbi,
+        "input_backoff_db": result.input_backoff_db,
+        "output_backoff_db": result.output_backoff_db,
+        "uplink_cn_db": result.link.uplink.cn_db,
+        "downlink_cn_db": result.link.downlink.cn_db,
+        "total_cn_db": result.link.total_cn_db,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Compute the Ku-band TDMA example from the class slides."
@@ -123,6 +142,8 @@ def main():
         default=0.0,
         help="Transponder TWTA input back-off in dB.",
     )
+    parser.add_argument("--export-csv", help="Optional CSV output path.")
+    parser.add_argument("--export-json", help="Optional JSON output path.")
     args = parser.parse_args()
     result = calculate_ku_tdma_example(
         input_backoff_db=args.input_backoff_db,
@@ -144,6 +165,17 @@ def main():
     print_link("Downlink", result.link.downlink)
     print()
     print(f"Total C/N: {result.link.total_cn_db:.2f} dB")
+
+    row = ku_tdma_example_row(result)
+    if args.export_csv:
+        export_rows_csv([row], args.export_csv)
+    if args.export_json:
+        export_rows_json(
+            [row],
+            args.export_json,
+            metadata={"example": "ku_tdma"},
+            summary={"total_cn_db": result.link.total_cn_db},
+        )
 
 
 if __name__ == "__main__":

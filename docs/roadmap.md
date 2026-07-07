@@ -83,10 +83,18 @@ the future user interface.
 - Planned refinement: accept interference power or I/N inputs and report the
   degradation relative to clear-sky C/N explicitly.
 
+## 9. Data Export
+
+- Export structured simulation telemetry to CSV and JSON.
+- Keep CSV headers stable in English `snake_case` for scripts and spreadsheets.
+- Include JSON metadata, summary metrics, and per-sample rows.
+- Export class-slide validation examples, including Ku TDMA and BRASILSAT B2.
+- Keep report-grade PDF/HTML output as a later UI/reporting feature.
+
 ## Future Work
 
 - TLE ingestion and real satellite tracking.
 - Ground-track pass prediction.
 - Scenario presets for common GEO/LEO class exercises.
-- Full report export in Portuguese.
+- Full PDF/HTML report export in Portuguese.
 - More detailed constellation handoff and traffic-routing policies.

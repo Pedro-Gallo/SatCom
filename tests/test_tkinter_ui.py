@@ -45,6 +45,18 @@ def test_ui_builds_fixed_scenario_samples():
     assert any(sample.cn_db is not None for sample in samples)
 
 
+def test_ui_builds_samples_with_duration_minutes():
+    _, samples = build_ui_samples(
+        UiConfig(
+            frame_count=5,
+            simulation_duration_min=30,
+        )
+    )
+
+    assert samples[0].time == 0.0
+    assert samples[-1].time == 30 * 60
+
+
 def test_ui_builds_random_scenario():
     config = UiConfig(
         mode="random",

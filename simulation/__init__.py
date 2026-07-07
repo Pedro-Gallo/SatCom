@@ -1,3 +1,10 @@
+from simulation.export import (
+    export_link_samples_csv,
+    export_link_samples_json,
+    link_sample_to_row,
+    link_samples_to_rows,
+    summarize_link_samples,
+)
 from simulation.link_selection import (
     LinkBudgetConfig,
     LinkSample,
@@ -38,6 +45,11 @@ __all__ = [
     "build_example_scenario",
     "build_random_constellation",
     "build_random_ground_network",
+    "export_link_samples_csv",
+    "export_link_samples_json",
+    "link_sample_to_row",
+    "link_samples_to_rows",
     "simulate_link_selection",
     "simulate_tracked_satellite_links",
+    "summarize_link_samples",
 ]

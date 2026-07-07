@@ -215,7 +215,8 @@ The project follows a modular architecture:
 ├── simulation/
 │   ├── __init__.py
 │   ├── scenario.py
-│   └── link_selection.py
+│   ├── link_selection.py
+│   └── export.py
 │
 ├── models/
 │   ├── orbit.py
@@ -234,9 +235,12 @@ The project follows a modular architecture:
 │   ├── animate_constellation_link.py
 │   ├── animate_elliptical_orbit.py
 │   ├── animate_geo_orbit.py
+│   ├── animate_ground_station_tracking.py
 │   ├── animate_leo_orbit.py
-│   ├── link_budget_ku_tdma.py
+│   ├── animate_station_to_station_link.py
+│   ├── link_budget_brasilsat_b2.py
 │   ├── link_budget_geo.py
+│   ├── link_budget_ku_tdma.py
 │   ├── plot_elliptical_orbit.py
 │   ├── plot_geo_link.py
 │   ├── plot_leo_orbit.py
@@ -389,7 +393,9 @@ In headless environments, save the animation as a GIF:
 python examples/animate_leo_orbit.py --save /tmp/satcom_leo_orbit.gif --no-show
 ```
 
-Use `--frames` to control the finite frame count when saving.
+Use `--frames` to control the finite frame count when saving. For constellation
+examples, `--duration-min` sets the simulated interval from `t = 0` to the
+chosen number of minutes; if omitted, the example uses one reference orbit.
 
 Animate the GEO satellite and station link:
 
@@ -415,6 +421,12 @@ Run the Ku-band TDMA class-slide link-budget example:
 python examples/link_budget_ku_tdma.py
 ```
 
+Run the BRASILSAT B2 class-slide link-budget example:
+
+```bash
+python examples/link_budget_brasilsat_b2.py
+```
+
 Animate a deterministic constellation and the closest visible station link:
 
 ```bash
@@ -438,6 +450,14 @@ included in dB:
 
 ```bash
 python examples/animate_station_to_station_link.py --uplink-interference-cn 18 --downlink-interference-cn 20 --intermodulation-cn 22
+```
+
+Export simulation telemetry as CSV or JSON:
+
+```bash
+python examples/animate_station_to_station_link.py --no-show --frames 20 --duration-min 30 --export-csv /tmp/satcom_link.csv
+python examples/animate_ground_station_tracking.py --no-show --frames 20 --duration-min 30 --export-json /tmp/satcom_link.json
+python examples/link_budget_brasilsat_b2.py --export-csv /tmp/brasilsat.csv
 ```
 
 In headless environments, save the animation as a GIF:
@@ -735,6 +755,18 @@ work.
 - [ ] Add alternative inputs from interference power or I/N if needed for later
       exercises
 - [ ] Report explicit degradation relative to clear-sky C/N
+
+---
+
+## Data Export ✅
+
+- [x] Export simulation telemetry to CSV with stable `snake_case` headers
+- [x] Export simulation telemetry to JSON with metadata, summary, and samples
+- [x] Include scalar geometry, selected link, link-budget, and interference
+      fields without dumping full ECI position arrays
+- [x] Add Portuguese UI buttons to export the last simulated samples
+- [x] Add class-slide validation exports for Ku TDMA and BRASILSAT B2 examples
+- [ ] Add report-grade PDF/HTML export in a future version
 
 See `docs/roadmap.md` for the current staged implementation plan.
 

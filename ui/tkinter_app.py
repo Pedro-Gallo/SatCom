@@ -25,6 +25,8 @@ from simulation import (
     build_example_scenario,
     build_random_constellation,
     build_random_ground_network,
+    export_link_samples_csv,
+    export_link_samples_json,
     simulate_link_selection,
     simulate_tracked_satellite_links,
 )
@@ -112,6 +114,7 @@ class UiConfig:
     downlink_interference_cn_db: float | None = None
     intermodulation_cn_db: float | None = None
     frame_count: int = 500
+    simulation_duration_min: float = 0.0
     interval_ms: int = 180
     custom_satellites: tuple[UiSatelliteInput, ...] = ()
     custom_ground_stations: tuple[UiGroundStationInput, ...] = ()
@@ -351,6 +354,9 @@ def _build_satellite_link_budget_config(config: UiConfig):
 
 
 def build_ui_samples(config: UiConfig):
+    if config.simulation_duration_min < 0:
+        raise ValueError(f"{T['invalid_value']}: simulation_duration_min")
+
     scenario = build_ui_scenario(config)
     satellite_names = _scenario_satellite_names(scenario)
     station_names = _scenario_station_names(scenario)
@@ -370,11 +376,12 @@ def build_ui_samples(config: UiConfig):
     )
 
     tracked_satellite = scenario.constellation.get(tracked_name)
-    times = np.linspace(
-        0,
-        tracked_satellite.orbit.period,
-        int(config.frame_count),
+    duration_s = (
+        config.simulation_duration_min * 60
+        if config.simulation_duration_min > 0
+        else tracked_satellite.orbit.period
     )
+    times = np.linspace(0, duration_s, int(config.frame_count))
 
     if config.selection_mode == SATELLITE_TO_BEST_STATION:
         return scenario, simulate_tracked_satellite_links(
@@ -460,6 +467,8 @@ class TkinterSimulationApp:
         self.custom_ground_stations = []
         self.satellite_listbox = None
         self.station_listbox = None
+        self.last_samples = None
+        self.export_buttons = []
         self.animations = []
         self._build_window()
 
@@ -620,6 +629,7 @@ class TkinterSimulationApp:
             ("downlink_interference_cn_db", T["downlink_interference_cn"], ""),
             ("intermodulation_cn_db", T["intermodulation_cn"], ""),
             ("frame_count", T["frames"], "500"),
+            ("simulation_duration_min", T["simulation_duration"], "0"),
             ("interval_ms", T["interval"], "180"),
         )
 
@@ -831,13 +841,30 @@ class TkinterSimulationApp:
             text=T["simulate"],
             command=self._on_simulate,
         ).grid(row=0, column=0, sticky="ew")
+        export_csv_button = ttk.Button(
+            buttons,
+            text=T["export_csv"],
+            command=self._on_export_csv,
+            state="disabled",
+        )
+        export_csv_button.grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        export_json_button = ttk.Button(
+            buttons,
+            text=T["export_json"],
+            command=self._on_export_json,
+            state="disabled",
+        )
+        export_json_button.grid(row=0, column=2, sticky="ew", padx=(8, 0))
         ttk.Button(
             buttons,
             text=T["close"],
             command=self.root.destroy,
-        ).grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        ).grid(row=0, column=3, sticky="ew", padx=(8, 0))
+        self.export_buttons = [export_csv_button, export_json_button]
         buttons.columnconfigure(0, weight=1)
         buttons.columnconfigure(1, weight=1)
+        buttons.columnconfigure(2, weight=1)
+        buttons.columnconfigure(3, weight=1)
 
     def _read_config(self):
         def read_int(key):
@@ -903,6 +930,7 @@ class TkinterSimulationApp:
             ),
             intermodulation_cn_db=read_optional_float("intermodulation_cn_db"),
             frame_count=read_int("frame_count"),
+            simulation_duration_min=read_float("simulation_duration_min"),
             interval_ms=read_int("interval_ms"),
             custom_satellites=tuple(self.custom_satellites),
             custom_ground_stations=tuple(self.custom_ground_stations),
@@ -941,6 +969,8 @@ class TkinterSimulationApp:
             key: "disabled"
             for key in self.field_widgets
         }
+        for key in ("frame_count", "simulation_duration_min", "interval_ms"):
+            state_by_key[key] = "normal"
 
         if mode == "random":
             state_by_key = {
@@ -1608,6 +1638,9 @@ class TkinterSimulationApp:
         try:
             config = self._read_config()
             _, samples = build_ui_samples(config)
+            self.last_samples = samples
+            for button in self.export_buttons:
+                button.configure(state="normal")
             self._open_matplotlib_results(samples, config)
         except ValueError as exc:
             messagebox.showerror(
@@ -1616,6 +1649,44 @@ class TkinterSimulationApp:
             )
         except Exception as exc:
             messagebox.showerror(T["simulation_error"], str(exc))
+
+    def _on_export_csv(self):
+        from tkinter import filedialog, messagebox
+
+        if not self.last_samples:
+            messagebox.showinfo(T["input_error"], T["no_samples_to_export"])
+            return
+
+        path = filedialog.asksaveasfilename(
+            defaultextension=".csv",
+            filetypes=(("CSV", "*.csv"), ("Todos os arquivos", "*.*")),
+        )
+        if not path:
+            return
+
+        export_link_samples_csv(self.last_samples, path)
+        messagebox.showinfo(T["title"], T["export_success"])
+
+    def _on_export_json(self):
+        from tkinter import filedialog, messagebox
+
+        if not self.last_samples:
+            messagebox.showinfo(T["input_error"], T["no_samples_to_export"])
+            return
+
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json",
+            filetypes=(("JSON", "*.json"), ("Todos os arquivos", "*.*")),
+        )
+        if not path:
+            return
+
+        export_link_samples_json(
+            self.last_samples,
+            path,
+            metadata={"source": "tkinter_ui"},
+        )
+        messagebox.showinfo(T["title"], T["export_success"])
 
     def _open_matplotlib_results(self, samples, config):
         import matplotlib.pyplot as plt
