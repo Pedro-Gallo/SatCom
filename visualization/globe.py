@@ -61,12 +61,25 @@ COARSE_LAND_OUTLINES_DEG = [
         (72, -45),
     ],
 ]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 COASTLINE_SHP_PATH = (
-    Path(__file__).resolve().parents[1]
+    PROJECT_ROOT
+    / "data"
+    / "coastline"
+    / "ne_110m_coastline"
+    / "ne_110m_coastline.shp"
+)
+COASTLINE_FALLBACK_PATHS = (
+    PROJECT_ROOT
+    / "ref"
+    / "coastline"
+    / "ne_110m_coastline"
+    / "ne_110m_coastline.shp",
+    PROJECT_ROOT
     / "ref"
     / "costline"
     / "ne_110m_coastline"
-    / "ne_110m_coastline.shp"
+    / "ne_110m_coastline.shp",
 )
 
 
@@ -141,8 +154,9 @@ def _read_polyline_shapefile(path):
 
 @lru_cache(maxsize=1)
 def _load_land_outlines_deg():
-    if COASTLINE_SHP_PATH.exists():
-        return _read_polyline_shapefile(COASTLINE_SHP_PATH)
+    for path in (COASTLINE_SHP_PATH, *COASTLINE_FALLBACK_PATHS):
+        if path.exists():
+            return _read_polyline_shapefile(path)
 
     return COARSE_LAND_OUTLINES_DEG
 

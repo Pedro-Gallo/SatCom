@@ -3,6 +3,10 @@
 This roadmap keeps the computational engine independent from visualization and
 the future user interface.
 
+Versioned runtime datasets live in `data/`; local course PDFs and larger
+reference documents live in ignored `ref/` directories. This keeps examples
+reproducible without committing classroom slide decks or large reference PDFs.
+
 ## 1. Core Simulation Layer
 
 - Model many satellites and many ground stations in a reusable `simulation/`
@@ -66,8 +70,7 @@ the future user interface.
 ## 7. ITU Rain Attenuation
 
 - Implement rain attenuation in a dedicated propagation module.
-- Use the ITU model together with regional rain data supplied before
-  implementation.
+- Use the ITU model together with regional rain data staged under `data/rain/`.
 - Include station location, frequency, elevation angle, polarization, and rain
   statistics in the model inputs when required.
 - Report rain attenuation separately from generic miscellaneous losses.

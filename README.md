@@ -214,6 +214,10 @@ The project follows a modular architecture:
 │       ├── filter.py
 │       └── modulator.py
 │
+├── data/
+│   ├── coastline/
+│   └── rain/
+│
 ├── simulation/
 │   ├── __init__.py
 │   ├── scenario.py
@@ -271,6 +275,12 @@ The project follows a modular architecture:
 ```
 
 The separation between the mathematical core and the user interface allows the computational engine to be reused in different applications.
+
+Versioned runtime datasets live in `data/`. Local course PDFs and large
+reference documents live in `ref/`, which is intentionally ignored by Git.
+The globe uses the Natural Earth coastline dataset from `data/coastline/`.
+Rain-related ITU grid data for the planned attenuation model is staged under
+`data/rain/`.
 
 ---
 
