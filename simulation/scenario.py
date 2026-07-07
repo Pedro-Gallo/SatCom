@@ -9,6 +9,7 @@ from models.orbit import KeplerianOrbit
 
 MAX_RANDOM_OBJECTS = 30
 EXAMPLE_MEO_ALTITUDES_M = (10_000e3, 11_500e3, 13_000e3)
+EXAMPLE_COVERAGE_ALTITUDE_M = 14_000e3
 RANDOM_MEO_MIN_ALTITUDE_M = 8_000e3
 RANDOM_MEO_MAX_ALTITUDE_M = 14_000e3
 
@@ -76,7 +77,7 @@ def _deg(value):
 
 
 def build_example_constellation() -> Constellation:
-    satellites = (
+    inclined_satellites = (
         SimulatedSatellite(
             name="SAT-1",
             orbit=KeplerianOrbit(
@@ -111,8 +112,22 @@ def build_example_constellation() -> Constellation:
             ),
         ),
     )
+    coverage_satellites = tuple(
+        SimulatedSatellite(
+            name=f"SAT-{index + 4}",
+            orbit=KeplerianOrbit(
+                semi_major_axis=EARTH_RADIUS + EXAMPLE_COVERAGE_ALTITUDE_M,
+                eccentricity=0.001,
+                inclination=0.0,
+                raan=0.0,
+                argument_of_perigee=0.0,
+                true_anomaly_at_epoch=_deg(index * 45.0),
+            ),
+        )
+        for index in range(8)
+    )
 
-    return Constellation(satellites=satellites)
+    return Constellation(satellites=inclined_satellites + coverage_satellites)
 
 
 def build_example_ground_network() -> GroundNetwork:

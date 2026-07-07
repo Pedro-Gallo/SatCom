@@ -266,8 +266,8 @@ def _format_subsatellite_point(sample):
         return "N/A"
 
     return (
-        f"{np.rad2deg(sample.subsatellite_latitude_rad):.1f}, "
-        f"{np.rad2deg(sample.subsatellite_longitude_rad):.1f} deg"
+        f"lat {np.rad2deg(sample.subsatellite_latitude_rad):.1f} deg, "
+        f"lon {np.rad2deg(sample.subsatellite_longitude_rad):.1f} deg"
     )
 
 
@@ -869,6 +869,12 @@ def animate_constellation_links(
         else 0.0
         for sample in samples
     ])
+    destination_elevation_deg = np.array([
+        np.rad2deg(sample.destination_elevation_rad)
+        if sample.destination_elevation_rad is not None
+        else 0.0
+        for sample in samples
+    ])
     cn_db = np.array([
         sample.cn_db if sample.cn_db is not None else 0.0
         for sample in samples
@@ -876,6 +882,12 @@ def animate_constellation_links(
     azimuth_deg = np.array([
         np.rad2deg(sample.azimuth_rad)
         if sample.azimuth_rad is not None
+        else 0.0
+        for sample in samples
+    ])
+    destination_azimuth_deg = np.array([
+        np.rad2deg(sample.destination_azimuth_rad)
+        if sample.destination_azimuth_rad is not None
         else 0.0
         for sample in samples
     ])
@@ -888,6 +900,11 @@ def animate_constellation_links(
     has_cn = any(sample.cn_db is not None for sample in samples)
     has_received_power = any(
         sample.link_budget_result is not None
+        for sample in samples
+    )
+    has_destination_angles = any(
+        sample.destination_elevation_rad is not None
+        or sample.destination_azimuth_rad is not None
         for sample in samples
     )
 
@@ -1145,6 +1162,7 @@ def animate_constellation_links(
         [],
         color=VISIBLE_LINK_COLOR,
         linewidth=2,
+        label="Source" if has_destination_angles else None,
     )
     elevation_marker, = elevation_ax.plot(
         [],
@@ -1153,19 +1171,48 @@ def animate_constellation_links(
         markersize=4,
         color=VISIBLE_LINK_COLOR,
     )
+    destination_elevation_line, = elevation_ax.plot(
+        [],
+        [],
+        color=VISIBLE_LINK_COLOR,
+        linestyle="--",
+        linewidth=1.8,
+        label="Destination",
+    )
+    destination_elevation_marker, = elevation_ax.plot(
+        [],
+        [],
+        marker="o",
+        markersize=4,
+        color=VISIBLE_LINK_COLOR,
+        alpha=0.75,
+    )
     elevation_ax.set_xlabel("time (min)")
     elevation_ax.set_ylabel("elevation (deg)")
     elevation_ax.set_title("Elevation")
     elevation_ax.grid(True, alpha=0.3)
     elevation_ax.set_xlim(time_minutes[0], time_minutes[-1])
-    elevation_limit = max(10.0, np.max(elevation_deg) * 1.1)
+    elevation_source_max = np.max(elevation_deg)
+    elevation_destination_max = (
+        np.max(destination_elevation_deg)
+        if has_destination_angles
+        else 0.0
+    )
+    elevation_limit = max(
+        10.0,
+        elevation_source_max * 1.1,
+        elevation_destination_max * 1.1,
+    )
     elevation_ax.set_ylim(0, elevation_limit)
+    if has_destination_angles:
+        elevation_ax.legend(loc="upper right", fontsize=8)
 
     azimuth_line, = azimuth_ax.plot(
         [],
         [],
         color=SUBSATELLITE_COLOR,
         linewidth=2,
+        label="Source" if has_destination_angles else None,
     )
     azimuth_marker, = azimuth_ax.plot(
         [],
@@ -1174,12 +1221,30 @@ def animate_constellation_links(
         markersize=4,
         color=SUBSATELLITE_COLOR,
     )
+    destination_azimuth_line, = azimuth_ax.plot(
+        [],
+        [],
+        color=SUBSATELLITE_COLOR,
+        linestyle="--",
+        linewidth=1.8,
+        label="Destination",
+    )
+    destination_azimuth_marker, = azimuth_ax.plot(
+        [],
+        [],
+        marker="o",
+        markersize=4,
+        color=SUBSATELLITE_COLOR,
+        alpha=0.75,
+    )
     azimuth_ax.set_xlabel("time (min)")
     azimuth_ax.set_ylabel("azimuth (deg)")
     azimuth_ax.set_title("Azimuth")
     azimuth_ax.grid(True, alpha=0.3)
     azimuth_ax.set_xlim(time_minutes[0], time_minutes[-1])
     azimuth_ax.set_ylim(0, 360)
+    if has_destination_angles:
+        azimuth_ax.legend(loc="upper right", fontsize=8)
 
     if has_cn:
         cn_line, = cn_ax.plot(
@@ -1218,8 +1283,13 @@ def animate_constellation_links(
     cn_ax.set_title("C/N")
     cn_ax.grid(True, alpha=0.3)
     cn_ax.set_xlim(time_minutes[0], time_minutes[-1])
-    cn_limit = max(10.0, np.max(cn_db) * 1.1)
-    cn_ax.set_ylim(0, cn_limit)
+    if has_cn:
+        cn_min = np.min(cn_db)
+        cn_max = np.max(cn_db)
+        cn_padding = max(1.0, (cn_max - cn_min) * 0.1)
+        cn_ax.set_ylim(cn_min - cn_padding, cn_max + cn_padding)
+    else:
+        cn_ax.set_ylim(0, 1)
 
     if has_received_power:
         received_power_line, = received_power_ax.plot(
@@ -1491,6 +1561,18 @@ def animate_constellation_links(
             [time_minutes[trace_end - 1]],
             [elevation_deg[trace_end - 1]],
         )
+        if has_destination_angles:
+            destination_elevation_line.set_data(
+                visible_times,
+                destination_elevation_deg[:trace_end],
+            )
+            destination_elevation_marker.set_data(
+                [time_minutes[trace_end - 1]],
+                [destination_elevation_deg[trace_end - 1]],
+            )
+        else:
+            destination_elevation_line.set_data([], [])
+            destination_elevation_marker.set_data([], [])
         azimuth_line.set_data(
             visible_times,
             azimuth_deg[:trace_end],
@@ -1499,6 +1581,18 @@ def animate_constellation_links(
             [time_minutes[trace_end - 1]],
             [azimuth_deg[trace_end - 1]],
         )
+        if has_destination_angles:
+            destination_azimuth_line.set_data(
+                visible_times,
+                destination_azimuth_deg[:trace_end],
+            )
+            destination_azimuth_marker.set_data(
+                [time_minutes[trace_end - 1]],
+                [destination_azimuth_deg[trace_end - 1]],
+            )
+        else:
+            destination_azimuth_line.set_data([], [])
+            destination_azimuth_marker.set_data([], [])
         cn_line.set_data(
             visible_times,
             cn_db[:trace_end],
@@ -1528,8 +1622,12 @@ def animate_constellation_links(
             status_text,
             elevation_line,
             elevation_marker,
+            destination_elevation_line,
+            destination_elevation_marker,
             azimuth_line,
             azimuth_marker,
+            destination_azimuth_line,
+            destination_azimuth_marker,
             cn_line,
             cn_marker,
             received_power_line,

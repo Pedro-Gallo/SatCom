@@ -81,18 +81,18 @@ def build_station_to_station_samples(
     reference_satellite = scenario.constellation.satellites[0]
     times = np.linspace(0, reference_satellite.orbit.period, frame_count)
     satellite_link_budget_config = SatelliteLinkBudgetConfig(
-        uplink_eirp_dbw=44.0,
-        downlink_eirp_dbw=44.0,
+        uplink_eirp_dbw=54.0,
+        downlink_eirp_dbw=50.0,
         uplink_frequency_hz=14e9,
         downlink_frequency_hz=12e9,
         bandwidth_hz=36e6,
         satellite_receiver=Receiver(
-            antenna_gain_dbi=20.0,
+            antenna_gain_dbi=30.0,
             system_noise_temperature_k=500.0,
             losses_db=1.0,
         ),
         ground_receiver=Receiver(
-            antenna_gain_dbi=35.0,
+            antenna_gain_dbi=38.0,
             system_noise_temperature_k=500.0,
             losses_db=1.0,
         ),

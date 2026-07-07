@@ -16,7 +16,7 @@ from geometry.utils import EARTH_RADIUS
 def test_example_scenario_counts():
     scenario = build_example_scenario()
 
-    assert len(scenario.constellation.satellites) == 3
+    assert len(scenario.constellation.satellites) == 11
     assert len(scenario.ground_network.stations) == 12
 
 

@@ -39,7 +39,7 @@ def test_ui_builds_fixed_scenario_samples():
     config = UiConfig(frame_count=40)
     scenario, samples = build_ui_samples(config)
 
-    assert len(scenario.constellation.satellites) == 3
+    assert len(scenario.constellation.satellites) == 11
     assert len(samples) == 40
     assert any(sample.visible for sample in samples)
     assert any(sample.cn_db is not None for sample in samples)
@@ -70,7 +70,7 @@ def test_ui_fixed_mode_ignores_random_counts():
         )
     )
 
-    assert len(scenario.constellation.satellites) == 3
+    assert len(scenario.constellation.satellites) == 11
     assert len(scenario.ground_network.stations) == 12
 
 
@@ -78,7 +78,8 @@ def test_ui_lists_fixed_scenario_object_names():
     scenario = build_ui_scenario(UiConfig(mode="fixed"))
     satellite_names, station_names = scenario_object_names(scenario)
 
-    assert satellite_names == ("SAT-1", "SAT-2", "SAT-3")
+    assert satellite_names[:3] == ("SAT-1", "SAT-2", "SAT-3")
+    assert len(satellite_names) == 11
     assert "Brasilia" in station_names
     assert "Washington DC" in station_names
 

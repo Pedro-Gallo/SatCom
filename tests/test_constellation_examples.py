@@ -41,6 +41,15 @@ def test_ground_station_tracking_example_builds_samples():
     assert any(sample.azimuth_rad is not None for sample in samples)
 
 
+def test_ground_station_tracking_example_keeps_link_visible():
+    samples = build_ground_station_tracking_samples(
+        frame_count=500,
+        tracked_station_name="Brasilia",
+    )
+
+    assert all(sample.visible for sample in samples)
+
+
 def test_station_to_station_example_builds_samples():
     samples = build_station_to_station_samples(
         frame_count=12,
@@ -55,6 +64,21 @@ def test_station_to_station_example_builds_samples():
         for sample in samples
     )
     assert any(sample.total_cn_db is not None for sample in samples)
+    assert min(
+        sample.total_cn_db
+        for sample in samples
+        if sample.total_cn_db is not None
+    ) > 0
+
+
+def test_station_to_station_example_keeps_link_visible():
+    samples = build_station_to_station_samples(
+        frame_count=500,
+        source_station_name="Brasilia",
+        destination_station_name="Washington DC",
+    )
+
+    assert all(sample.visible for sample in samples)
 
 
 def test_elliptical_orbit_example_uses_eccentricity():

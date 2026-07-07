@@ -84,8 +84,8 @@ class UiConfig:
     destination_station_name: str = "Washington DC"
     minimum_elevation_deg: float = 5.0
     eirp_dbw: float = 44.0
-    uplink_eirp_dbw: float = 44.0
-    downlink_eirp_dbw: float = 44.0
+    uplink_eirp_dbw: float = 54.0
+    downlink_eirp_dbw: float = 50.0
     frequency_ghz: float = 12.0
     uplink_frequency_ghz: float = 14.0
     downlink_frequency_ghz: float = 12.0
@@ -95,11 +95,11 @@ class UiConfig:
     rx_antenna_diameter_m: float = 1.2
     rx_antenna_efficiency: float = 0.6
     satellite_rx_gain_method: str = ANTENNA_GAIN_DIRECT
-    satellite_rx_gain_dbi: float = 20.0
+    satellite_rx_gain_dbi: float = 30.0
     satellite_rx_antenna_diameter_m: float = 0.6
     satellite_rx_antenna_efficiency: float = 0.6
     destination_rx_gain_method: str = ANTENNA_GAIN_DIRECT
-    destination_rx_gain_dbi: float = 35.0
+    destination_rx_gain_dbi: float = 38.0
     destination_rx_antenna_diameter_m: float = 1.2
     destination_rx_antenna_efficiency: float = 0.6
     noise_temperature_k: float = 500.0
@@ -591,15 +591,15 @@ class TkinterSimulationApp:
             ("destination_station_name", T["destination_station"], "Washington DC"),
             ("minimum_elevation_deg", T["min_elevation"], "5"),
             ("eirp_dbw", T["eirp"], "44"),
-            ("uplink_eirp_dbw", T["uplink_eirp"], "44"),
-            ("downlink_eirp_dbw", T["downlink_eirp"], "44"),
+            ("uplink_eirp_dbw", T["uplink_eirp"], "54"),
+            ("downlink_eirp_dbw", T["downlink_eirp"], "50"),
             ("frequency_ghz", T["frequency"], "12"),
             ("uplink_frequency_ghz", T["uplink_frequency"], "14"),
             ("downlink_frequency_ghz", T["downlink_frequency"], "12"),
             ("bandwidth_mhz", T["bandwidth"], "36"),
             ("rx_gain_dbi", T["rx_gain"], "35"),
-            ("satellite_rx_gain_dbi", T["satellite_rx_gain"], "20"),
-            ("destination_rx_gain_dbi", T["destination_rx_gain"], "35"),
+            ("satellite_rx_gain_dbi", T["satellite_rx_gain"], "30"),
+            ("destination_rx_gain_dbi", T["destination_rx_gain"], "38"),
             ("noise_temperature_k", T["noise_temperature"], "500"),
             ("satellite_noise_temperature_k", T["satellite_noise_temperature"], "500"),
             (
