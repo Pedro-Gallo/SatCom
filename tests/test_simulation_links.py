@@ -130,6 +130,10 @@ def test_link_selection_chooses_closest_visible_station():
 
     assert samples[0].visible
     assert samples[0].selected_station_name == "Overhead"
+    assert np.isclose(samples[0].elevation_rad, math.pi / 2)
+    assert samples[0].azimuth_rad is not None
+    assert np.isclose(samples[0].subsatellite_latitude_rad, 0.0)
+    assert np.isclose(samples[0].subsatellite_longitude_rad, 0.0)
 
 
 def test_link_selection_ignores_below_horizon_stations():
@@ -156,6 +160,37 @@ def test_link_selection_ignores_below_horizon_stations():
     assert samples[0].selected_station_name is None
     assert samples[0].distance_m is None
     assert samples[0].elevation_rad is None
+    assert samples[0].azimuth_rad is None
+    assert samples[0].subsatellite_latitude_rad is None
+    assert samples[0].subsatellite_longitude_rad is None
+
+
+def test_station_to_satellite_reports_eastward_azimuth():
+    scenario = build_multi_satellite_scenario(
+        satellites=(equatorial_satellite("EastSat", true_anomaly_deg=5.0),),
+        stations=(
+            SimulatedGroundStation(
+                name="GS",
+                ground_station=GroundStation(0.0, 0.0),
+            ),
+        ),
+    )
+
+    samples = simulate_link_selection(
+        scenario=scenario,
+        times=[0.0],
+        minimum_elevation=0.0,
+        selection_mode=STATION_TO_BEST_SATELLITE,
+        tracked_station_name="GS",
+    )
+
+    assert samples[0].visible
+    assert np.isclose(samples[0].azimuth_rad, math.radians(90.0))
+    assert np.isclose(samples[0].subsatellite_latitude_rad, 0.0)
+    assert np.isclose(
+        samples[0].subsatellite_longitude_rad,
+        math.radians(5.0),
+    )
 
 
 def test_simulation_computes_cn_when_link_budget_is_configured():
@@ -330,6 +365,10 @@ def test_general_selection_station_to_station_uses_highest_total_cn():
     assert samples[0].selected_satellite_name == "BestSat"
     assert samples[0].total_cn_db is not None
     assert samples[0].satellite_link_result is not None
+    assert samples[0].azimuth_rad is not None
+    assert samples[0].destination_azimuth_rad is not None
+    assert samples[0].subsatellite_latitude_rad is not None
+    assert samples[0].subsatellite_longitude_rad is not None
 
 
 def test_general_selection_station_to_station_falls_back_to_distance_sum():

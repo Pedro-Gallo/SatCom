@@ -57,6 +57,10 @@ class LinkSample:
     destination_station_name: str | None = None
     destination_distance_m: float | None = None
     destination_elevation_rad: float | None = None
+    azimuth_rad: float | None = None
+    destination_azimuth_rad: float | None = None
+    subsatellite_latitude_rad: float | None = None
+    subsatellite_longitude_rad: float | None = None
     total_cn_db: float | None = None
     satellite_link_result: SatelliteLinkResult | None = None
 
@@ -67,19 +71,53 @@ STATION_TO_STATION_BEST_SATELLITE = "station_to_station_best_satellite"
 
 
 def _elevation_from_positions(satellite_position, station_position):
-    station_to_satellite = satellite_position - station_position
-    station_to_satellite_unit = (
-        station_to_satellite / np.linalg.norm(station_to_satellite)
-    )
-    local_up_unit = station_position / np.linalg.norm(station_position)
+    return _look_angles_from_positions(
+        satellite_position,
+        station_position,
+    )[0]
 
-    return np.arcsin(
+
+def _look_angles_from_positions(satellite_position, station_position):
+    station_to_satellite = satellite_position - station_position
+    station_to_satellite_unit = station_to_satellite / np.linalg.norm(
+        station_to_satellite
+    )
+    up_unit = station_position / np.linalg.norm(station_position)
+    east_unit = np.array([-up_unit[1], up_unit[0], 0.0])
+    east_norm = np.linalg.norm(east_unit)
+
+    if east_norm == 0.0:
+        east_unit = np.array([0.0, 1.0, 0.0])
+    else:
+        east_unit = east_unit / east_norm
+
+    north_unit = np.cross(up_unit, east_unit)
+    elevation_rad = np.arcsin(
         np.clip(
-            np.dot(station_to_satellite_unit, local_up_unit),
+            np.dot(station_to_satellite_unit, up_unit),
             -1.0,
             1.0,
         )
     )
+    azimuth_rad = np.arctan2(
+        np.dot(station_to_satellite_unit, east_unit),
+        np.dot(station_to_satellite_unit, north_unit),
+    ) % (2 * np.pi)
+
+    return float(elevation_rad), float(azimuth_rad)
+
+
+def _subsatellite_display_coordinates(satellite_position):
+    satellite_norm = np.linalg.norm(satellite_position)
+    if satellite_norm <= 0:
+        raise ValueError("satellite position norm must be positive")
+
+    latitude_rad = np.arcsin(
+        np.clip(satellite_position[2] / satellite_norm, -1.0, 1.0)
+    )
+    longitude_rad = np.arctan2(satellite_position[1], satellite_position[0])
+
+    return float(latitude_rad), float(longitude_rad)
 
 
 def _station_positions_at_time(
@@ -181,11 +219,14 @@ def _select_satellite_to_best_station(
     link_budget_config,
 ):
     tracked_position = satellite_positions[tracked_satellite_name]
+    subsatellite_latitude_rad, subsatellite_longitude_rad = (
+        _subsatellite_display_coordinates(tracked_position)
+    )
     candidates = []
 
     for station_name, station_position in station_positions.items():
         distance_m = np.linalg.norm(tracked_position - station_position)
-        elevation_rad = _elevation_from_positions(
+        elevation_rad, azimuth_rad = _look_angles_from_positions(
             tracked_position,
             station_position,
         )
@@ -206,7 +247,8 @@ def _select_satellite_to_best_station(
         candidates.append({
             "station_name": station_name,
             "distance_m": float(distance_m),
-            "elevation_rad": float(elevation_rad),
+            "elevation_rad": elevation_rad,
+            "azimuth_rad": azimuth_rad,
             "link_budget_result": link_budget_result,
             "cn_db": cn_db,
         })
@@ -239,6 +281,9 @@ def _select_satellite_to_best_station(
         link_budget_result=selected["link_budget_result"],
         selection_mode=SATELLITE_TO_BEST_STATION,
         selected_satellite_name=tracked_satellite_name,
+        azimuth_rad=selected["azimuth_rad"],
+        subsatellite_latitude_rad=subsatellite_latitude_rad,
+        subsatellite_longitude_rad=subsatellite_longitude_rad,
     )
 
 
@@ -256,7 +301,7 @@ def _select_station_to_best_satellite(
 
     for satellite_name, satellite_position in satellite_positions.items():
         distance_m = np.linalg.norm(satellite_position - station_position)
-        elevation_rad = _elevation_from_positions(
+        elevation_rad, azimuth_rad = _look_angles_from_positions(
             satellite_position,
             station_position,
         )
@@ -277,7 +322,8 @@ def _select_station_to_best_satellite(
         candidates.append({
             "satellite_name": satellite_name,
             "distance_m": float(distance_m),
-            "elevation_rad": float(elevation_rad),
+            "elevation_rad": elevation_rad,
+            "azimuth_rad": azimuth_rad,
             "link_budget_result": link_budget_result,
             "cn_db": cn_db,
         })
@@ -297,6 +343,11 @@ def _select_station_to_best_satellite(
         if link_budget_config is not None
         else min(candidates, key=lambda candidate: candidate["distance_m"])
     )
+    subsatellite_latitude_rad, subsatellite_longitude_rad = (
+        _subsatellite_display_coordinates(
+            satellite_positions[selected["satellite_name"]]
+        )
+    )
 
     return LinkSample(
         time=float(time),
@@ -312,6 +363,9 @@ def _select_station_to_best_satellite(
         selection_mode=STATION_TO_BEST_SATELLITE,
         selected_satellite_name=selected["satellite_name"],
         tracked_station_name=tracked_station_name,
+        azimuth_rad=selected["azimuth_rad"],
+        subsatellite_latitude_rad=subsatellite_latitude_rad,
+        subsatellite_longitude_rad=subsatellite_longitude_rad,
     )
 
 
@@ -335,13 +389,15 @@ def _select_station_to_station_best_satellite(
             satellite_position
             - destination_position
         )
-        source_elevation_rad = _elevation_from_positions(
+        source_elevation_rad, source_azimuth_rad = _look_angles_from_positions(
             satellite_position,
             source_position,
         )
-        destination_elevation_rad = _elevation_from_positions(
-            satellite_position,
-            destination_position,
+        destination_elevation_rad, destination_azimuth_rad = (
+            _look_angles_from_positions(
+                satellite_position,
+                destination_position,
+            )
         )
 
         if (
@@ -382,8 +438,10 @@ def _select_station_to_station_best_satellite(
             "satellite_name": satellite_name,
             "source_distance_m": float(source_distance_m),
             "destination_distance_m": float(destination_distance_m),
-            "source_elevation_rad": float(source_elevation_rad),
-            "destination_elevation_rad": float(destination_elevation_rad),
+            "source_elevation_rad": source_elevation_rad,
+            "destination_elevation_rad": destination_elevation_rad,
+            "source_azimuth_rad": source_azimuth_rad,
+            "destination_azimuth_rad": destination_azimuth_rad,
             "satellite_link_result": satellite_link_result,
             "total_cn_db": total_cn_db,
             "distance_sum_m": float(source_distance_m + destination_distance_m),
@@ -404,6 +462,11 @@ def _select_station_to_station_best_satellite(
         max(candidates, key=lambda candidate: candidate["total_cn_db"])
         if satellite_link_budget_config is not None
         else min(candidates, key=lambda candidate: candidate["distance_sum_m"])
+    )
+    subsatellite_latitude_rad, subsatellite_longitude_rad = (
+        _subsatellite_display_coordinates(
+            satellite_positions[selected["satellite_name"]]
+        )
     )
 
     return LinkSample(
@@ -427,6 +490,10 @@ def _select_station_to_station_best_satellite(
         destination_station_name=destination_station_name,
         destination_distance_m=selected["destination_distance_m"],
         destination_elevation_rad=selected["destination_elevation_rad"],
+        azimuth_rad=selected["source_azimuth_rad"],
+        destination_azimuth_rad=selected["destination_azimuth_rad"],
+        subsatellite_latitude_rad=subsatellite_latitude_rad,
+        subsatellite_longitude_rad=subsatellite_longitude_rad,
         total_cn_db=selected["total_cn_db"],
         satellite_link_result=selected["satellite_link_result"],
     )

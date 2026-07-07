@@ -1,6 +1,10 @@
 import numpy as np
 
 from examples.animate_constellation_link import build_constellation_samples
+from examples.animate_ground_station_tracking import (
+    build_ground_station_tracking_samples,
+)
+from examples.animate_station_to_station_link import build_station_to_station_samples
 from examples.plot_elliptical_orbit import build_elliptical_orbit
 
 
@@ -23,6 +27,34 @@ def test_constellation_example_keeps_link_visible_often():
     visible_count = sum(sample.visible for sample in samples)
 
     assert visible_count >= 90
+
+
+def test_ground_station_tracking_example_builds_samples():
+    samples = build_ground_station_tracking_samples(
+        frame_count=12,
+        tracked_station_name="Brasilia",
+    )
+
+    assert len(samples) == 12
+    assert all(sample.tracked_station_name == "Brasilia" for sample in samples)
+    assert any(sample.selected_satellite_name is not None for sample in samples)
+    assert any(sample.azimuth_rad is not None for sample in samples)
+
+
+def test_station_to_station_example_builds_samples():
+    samples = build_station_to_station_samples(
+        frame_count=12,
+        source_station_name="Brasilia",
+        destination_station_name="Washington DC",
+    )
+
+    assert len(samples) == 12
+    assert all(sample.source_station_name == "Brasilia" for sample in samples)
+    assert all(
+        sample.destination_station_name == "Washington DC"
+        for sample in samples
+    )
+    assert any(sample.total_cn_db is not None for sample in samples)
 
 
 def test_elliptical_orbit_example_uses_eccentricity():

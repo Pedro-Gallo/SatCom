@@ -108,7 +108,7 @@ class UiConfig:
     losses_db: float = 1.0
     satellite_losses_db: float = 1.0
     destination_losses_db: float = 1.0
-    frame_count: int = 160
+    frame_count: int = 500
     interval_ms: int = 180
     custom_satellites: tuple[UiSatelliteInput, ...] = ()
     custom_ground_stations: tuple[UiGroundStationInput, ...] = ()
@@ -473,7 +473,8 @@ class TkinterSimulationApp:
         title.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
 
         self._add_mode_controls(frame, start_row=1)
-        next_row = self._add_tracking_controls(frame, start_row=3)
+        self._add_quick_example_controls(frame, start_row=2)
+        next_row = self._add_tracking_controls(frame, start_row=4)
         next_row = self._add_field_controls(frame, start_row=next_row + 1)
         self._add_buttons(frame, start_row=next_row)
 
@@ -509,6 +510,40 @@ class TkinterSimulationApp:
             variable=self.variables["mode"],
             command=self._sync_mode_fields,
         ).grid(row=0, column=2, sticky="w", padx=(12, 0))
+
+    def _add_quick_example_controls(self, frame, start_row):
+        ttk = __import__("tkinter.ttk", fromlist=["ttk"])
+
+        ttk.Label(frame, text=T["quick_examples"]).grid(
+            row=start_row,
+            column=0,
+            sticky="w",
+            pady=(8, 0),
+        )
+        example_frame = ttk.Frame(frame)
+        example_frame.grid(row=start_row, column=1, sticky="ew", pady=(8, 0))
+
+        examples = (
+            (
+                T["example_satellite_tracking"],
+                self._select_satellite_tracking_example,
+            ),
+            (
+                T["example_station_tracking"],
+                self._select_station_tracking_example,
+            ),
+            (
+                T["example_station_hop"],
+                self._select_station_hop_example,
+            ),
+        )
+        for index, (text, command) in enumerate(examples):
+            ttk.Button(
+                example_frame,
+                text=text,
+                command=command,
+            ).grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 0))
+            example_frame.columnconfigure(index, weight=1)
 
     def _add_tracking_controls(self, frame, start_row):
         ttk = __import__("tkinter.ttk", fromlist=["ttk"])
@@ -575,7 +610,7 @@ class TkinterSimulationApp:
             ("losses_db", T["losses"], "1"),
             ("satellite_losses_db", T["satellite_losses"], "1"),
             ("destination_losses_db", T["destination_losses"], "1"),
-            ("frame_count", T["frames"], "160"),
+            ("frame_count", T["frames"], "500"),
             ("interval_ms", T["interval"], "180"),
         )
 
@@ -845,6 +880,32 @@ class TkinterSimulationApp:
             interval_ms=read_int("interval_ms"),
             custom_satellites=tuple(self.custom_satellites),
             custom_ground_stations=tuple(self.custom_ground_stations),
+        )
+
+    def _set_fixed_example(self, selection_mode, **targets):
+        self.variables["mode"].set("fixed")
+        self.variables["selection_mode"].set(selection_mode)
+        for key, value in targets.items():
+            self.variables[key].set(value)
+        self._sync_mode_fields()
+
+    def _select_satellite_tracking_example(self):
+        self._set_fixed_example(
+            SATELLITE_TO_BEST_STATION,
+            tracked_satellite_name="SAT-1",
+        )
+
+    def _select_station_tracking_example(self):
+        self._set_fixed_example(
+            STATION_TO_BEST_SATELLITE,
+            tracked_station_name="Brasilia",
+        )
+
+    def _select_station_hop_example(self):
+        self._set_fixed_example(
+            STATION_TO_STATION_BEST_SATELLITE,
+            source_station_name="Brasilia",
+            destination_station_name="Washington DC",
         )
 
     def _sync_mode_fields(self):

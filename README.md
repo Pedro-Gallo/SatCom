@@ -421,6 +421,18 @@ Animate a deterministic constellation and the closest visible station link:
 python examples/animate_constellation_link.py
 ```
 
+Animate a fixed ground station tracking the best visible satellite:
+
+```bash
+python examples/animate_ground_station_tracking.py
+```
+
+Animate a fixed ground-station hop through the best visible satellite:
+
+```bash
+python examples/animate_station_to_station_link.py
+```
+
 In headless environments, save the animation as a GIF:
 
 ```bash
@@ -447,7 +459,9 @@ python examples/run_tkinter_ui.py
 
 The UI can run a fixed example, generate a random scenario, or let the user add
 satellites and ground stations manually before opening the Matplotlib
-animation. In user-defined mode, satellites are entered with altitude,
+animation. The fixed mode includes quick examples for satellite-to-station,
+station-to-satellite, and station-to-station tracking. In user-defined mode,
+satellites are entered with altitude,
 eccentricity, inclination, RAAN, argument of perigee, and true anomaly; ground
 stations are entered with latitude and longitude. Added objects can be edited
 or removed before simulation.

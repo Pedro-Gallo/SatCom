@@ -230,6 +230,54 @@ def _format_geometry_label(satellite, station):
     )
 
 
+def _format_optional_distance(distance_m):
+    if distance_m is None:
+        return "N/A"
+
+    return f"{distance_m / 1000:.1f} km"
+
+
+def _format_optional_angle(angle_rad):
+    if angle_rad is None:
+        return "N/A"
+
+    return f"{np.rad2deg(angle_rad):.1f} deg"
+
+
+def _format_optional_db(value):
+    if value is None:
+        return "N/A"
+
+    return f"{value:.1f} dB"
+
+
+def _format_optional_dbw(value):
+    if value is None:
+        return "N/A"
+
+    return f"{value:.1f} dBW"
+
+
+def _format_subsatellite_point(sample):
+    if (
+        sample.subsatellite_latitude_rad is None
+        or sample.subsatellite_longitude_rad is None
+    ):
+        return "N/A"
+
+    return (
+        f"{np.rad2deg(sample.subsatellite_latitude_rad):.1f}, "
+        f"{np.rad2deg(sample.subsatellite_longitude_rad):.1f} deg"
+    )
+
+
+def _format_link_margin(link_budget_result):
+    if link_budget_result is None or link_budget_result.margin_db is None:
+        return "N/A"
+
+    return _format_optional_db(link_budget_result.margin_db)
+
+
 def plot_satellite_geometry(
     station,
     satellite,
@@ -825,7 +873,23 @@ def animate_constellation_links(
         sample.cn_db if sample.cn_db is not None else 0.0
         for sample in samples
     ])
+    azimuth_deg = np.array([
+        np.rad2deg(sample.azimuth_rad)
+        if sample.azimuth_rad is not None
+        else 0.0
+        for sample in samples
+    ])
+    received_power_dbw = np.array([
+        sample.link_budget_result.received_power_dbw
+        if sample.link_budget_result is not None
+        else 0.0
+        for sample in samples
+    ])
     has_cn = any(sample.cn_db is not None for sample in samples)
+    has_received_power = any(
+        sample.link_budget_result is not None
+        for sample in samples
+    )
 
     first_sample = samples[0]
     satellite_names = list(first_sample.satellite_positions_eci.keys())
@@ -841,18 +905,20 @@ def animate_constellation_links(
         if name != initial_selected_satellite_name
     ]
 
-    fig = plt.figure(figsize=(16, 9))
+    fig = plt.figure(figsize=(17.5, 9.5))
     grid = fig.add_gridspec(
         2,
-        2,
-        width_ratios=[3.0, 1.15],
+        3,
+        width_ratios=[3.1, 1.05, 1.05],
         height_ratios=[1, 1],
-        wspace=0.12,
+        wspace=0.22,
         hspace=0.28,
     )
     ax = fig.add_subplot(grid[:, 0], projection="3d")
     elevation_ax = fig.add_subplot(grid[0, 1])
+    azimuth_ax = fig.add_subplot(grid[0, 2])
     cn_ax = fig.add_subplot(grid[1, 1])
+    received_power_ax = fig.add_subplot(grid[1, 2])
 
     land_lines = _plot_earth(ax)
 
@@ -1095,6 +1161,26 @@ def animate_constellation_links(
     elevation_limit = max(10.0, np.max(elevation_deg) * 1.1)
     elevation_ax.set_ylim(0, elevation_limit)
 
+    azimuth_line, = azimuth_ax.plot(
+        [],
+        [],
+        color=SUBSATELLITE_COLOR,
+        linewidth=2,
+    )
+    azimuth_marker, = azimuth_ax.plot(
+        [],
+        [],
+        marker="o",
+        markersize=4,
+        color=SUBSATELLITE_COLOR,
+    )
+    azimuth_ax.set_xlabel("time (min)")
+    azimuth_ax.set_ylabel("azimuth (deg)")
+    azimuth_ax.set_title("Azimuth")
+    azimuth_ax.grid(True, alpha=0.3)
+    azimuth_ax.set_xlim(time_minutes[0], time_minutes[-1])
+    azimuth_ax.set_ylim(0, 360)
+
     if has_cn:
         cn_line, = cn_ax.plot(
             [],
@@ -1134,6 +1220,58 @@ def animate_constellation_links(
     cn_ax.set_xlim(time_minutes[0], time_minutes[-1])
     cn_limit = max(10.0, np.max(cn_db) * 1.1)
     cn_ax.set_ylim(0, cn_limit)
+
+    if has_received_power:
+        received_power_line, = received_power_ax.plot(
+            [],
+            [],
+            color="tab:blue",
+            linewidth=2,
+        )
+        received_power_marker, = received_power_ax.plot(
+            [],
+            [],
+            marker="o",
+            markersize=4,
+            color="tab:blue",
+        )
+    else:
+        received_power_line, = received_power_ax.plot(
+            [],
+            [],
+            color="tab:blue",
+            linewidth=2,
+        )
+        received_power_marker, = received_power_ax.plot(
+            [],
+            [],
+            marker="o",
+            markersize=4,
+            color="tab:blue",
+        )
+        received_power_ax.text(
+            0.5,
+            0.5,
+            "Prx not configured",
+            transform=received_power_ax.transAxes,
+            ha="center",
+            va="center",
+            color="0.4",
+        )
+    received_power_ax.set_xlabel("time (min)")
+    received_power_ax.set_ylabel("Prx (dBW)")
+    received_power_ax.set_title("Received Power")
+    received_power_ax.grid(True, alpha=0.3)
+    received_power_ax.set_xlim(time_minutes[0], time_minutes[-1])
+    if has_received_power:
+        received_power_min = min(0.0, np.min(received_power_dbw) * 1.05)
+        received_power_max = max(0.0, np.max(received_power_dbw) * 0.95)
+        if received_power_min == received_power_max:
+            received_power_min -= 1.0
+            received_power_max += 1.0
+        received_power_ax.set_ylim(received_power_min, received_power_max)
+    else:
+        received_power_ax.set_ylim(0, 1)
 
     def update(frame_index):
         sample = samples[frame_index % sample_count]
@@ -1276,32 +1414,73 @@ def animate_constellation_links(
             else:
                 destination_link_line.set_data([], [])
                 destination_link_line.set_3d_properties([])
-            elevation_text = f"{np.rad2deg(sample.elevation_rad):.1f} deg"
-            distance_text = f"{sample.distance_m / 1000:.1f} km"
-            cn_text = (
-                f"{sample.cn_db:.1f} dB"
-                if sample.cn_db is not None
-                else "N/A"
-            )
-            selected_text = sample.selected_station_name
         else:
             link_line.set_data([], [])
             link_line.set_3d_properties([])
             destination_link_line.set_data([], [])
             destination_link_line.set_3d_properties([])
-            elevation_text = "N/A"
-            distance_text = "N/A"
-            cn_text = "N/A"
-            selected_text = "No visible station"
 
-        status_text.set_text(
-            f"Time: {sample.time / 60:.1f} min\n"
-            f"Satellite: {selected_satellite_name}\n"
-            f"Station: {selected_text}\n"
-            f"Distance: {distance_text}\n"
-            f"Elevation: {elevation_text}\n"
-            f"C/N: {cn_text}"
+        if sample.source_station_name and sample.destination_station_name:
+            station_lines = [
+                f"Source: {sample.source_station_name}",
+                f"Destination: {sample.destination_station_name}",
+            ]
+        else:
+            selected_text = (
+                sample.selected_station_name
+                if sample.visible and sample.selected_station_name is not None
+                else "No visible station"
+            )
+            station_lines = [f"Station: {selected_text}"]
+
+        cn_label = (
+            "Total C/N"
+            if sample.source_station_name and sample.destination_station_name
+            else "C/N"
         )
+        status_lines = [
+            f"Time: {sample.time / 60:.1f} min",
+            f"Status: {'Visible' if sample.visible else 'No link'}",
+            f"Satellite: {selected_satellite_name}",
+            *station_lines,
+            f"Distance: {_format_optional_distance(sample.distance_m)}",
+            f"Elevation: {_format_optional_angle(sample.elevation_rad)}",
+            f"Azimuth: {_format_optional_angle(sample.azimuth_rad)}",
+            f"Subsat (view): {_format_subsatellite_point(sample)}",
+            f"{cn_label}: {_format_optional_db(sample.cn_db)}",
+        ]
+
+        if sample.destination_station_name is not None:
+            status_lines.extend([
+                (
+                    "Dest distance: "
+                    f"{_format_optional_distance(sample.destination_distance_m)}"
+                ),
+                (
+                    "Dest elevation: "
+                    f"{_format_optional_angle(sample.destination_elevation_rad)}"
+                ),
+                (
+                    "Dest azimuth: "
+                    f"{_format_optional_angle(sample.destination_azimuth_rad)}"
+                ),
+            ])
+
+        if sample.link_budget_result is not None:
+            status_lines.extend([
+                f"FSPL: {_format_optional_db(sample.link_budget_result.fspl_db)}",
+                (
+                    "Prx: "
+                    f"{_format_optional_dbw(sample.link_budget_result.received_power_dbw)}"
+                ),
+                (
+                    "G/T: "
+                    f"{sample.link_budget_result.g_over_t_db_per_k:.1f} dB/K"
+                ),
+                f"Margin: {_format_link_margin(sample.link_budget_result)}",
+            ])
+
+        status_text.set_text("\n".join(status_lines))
         trace_end = (frame_index % sample_count) + 1
         visible_times = time_minutes[:trace_end]
         elevation_line.set_data(
@@ -1312,6 +1491,14 @@ def animate_constellation_links(
             [time_minutes[trace_end - 1]],
             [elevation_deg[trace_end - 1]],
         )
+        azimuth_line.set_data(
+            visible_times,
+            azimuth_deg[:trace_end],
+        )
+        azimuth_marker.set_data(
+            [time_minutes[trace_end - 1]],
+            [azimuth_deg[trace_end - 1]],
+        )
         cn_line.set_data(
             visible_times,
             cn_db[:trace_end],
@@ -1319,6 +1506,14 @@ def animate_constellation_links(
         cn_marker.set_data(
             [time_minutes[trace_end - 1]],
             [cn_db[trace_end - 1]],
+        )
+        received_power_line.set_data(
+            visible_times,
+            received_power_dbw[:trace_end],
+        )
+        received_power_marker.set_data(
+            [time_minutes[trace_end - 1]],
+            [received_power_dbw[trace_end - 1]],
         )
 
         return (
@@ -1333,8 +1528,12 @@ def animate_constellation_links(
             status_text,
             elevation_line,
             elevation_marker,
+            azimuth_line,
+            azimuth_marker,
             cn_line,
             cn_marker,
+            received_power_line,
+            received_power_marker,
             *land_lines,
         )
 
@@ -1357,4 +1556,4 @@ def animate_constellation_links(
     if show:
         plt.show()
 
-    return fig, (ax, elevation_ax, cn_ax), animation
+    return fig, (ax, elevation_ax, azimuth_ax, cn_ax, received_power_ax), animation

@@ -38,7 +38,7 @@ def build_parser():
     parser.add_argument(
         "--frames",
         type=int,
-        default=160,
+        default=500,
         help="Number of animation frames."
     )
     parser.add_argument(
