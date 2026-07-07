@@ -108,6 +108,9 @@ class UiConfig:
     losses_db: float = 1.0
     satellite_losses_db: float = 1.0
     destination_losses_db: float = 1.0
+    uplink_interference_cn_db: float | None = None
+    downlink_interference_cn_db: float | None = None
+    intermodulation_cn_db: float | None = None
     frame_count: int = 500
     interval_ms: int = 180
     custom_satellites: tuple[UiSatelliteInput, ...] = ()
@@ -341,6 +344,9 @@ def _build_satellite_link_budget_config(config: UiConfig):
             system_noise_temperature_k=config.destination_noise_temperature_k,
             losses_db=config.destination_losses_db,
         ),
+        uplink_interference_cn_db=config.uplink_interference_cn_db,
+        downlink_interference_cn_db=config.downlink_interference_cn_db,
+        intermodulation_cn_db=config.intermodulation_cn_db,
     )
 
 
@@ -610,6 +616,9 @@ class TkinterSimulationApp:
             ("losses_db", T["losses"], "1"),
             ("satellite_losses_db", T["satellite_losses"], "1"),
             ("destination_losses_db", T["destination_losses"], "1"),
+            ("uplink_interference_cn_db", T["uplink_interference_cn"], ""),
+            ("downlink_interference_cn_db", T["downlink_interference_cn"], ""),
+            ("intermodulation_cn_db", T["intermodulation_cn"], ""),
             ("frame_count", T["frames"], "500"),
             ("interval_ms", T["interval"], "180"),
         )
@@ -843,6 +852,16 @@ class TkinterSimulationApp:
             except ValueError as exc:
                 raise ValueError(f"{T['invalid_value']}: {key}") from exc
 
+        def read_optional_float(key):
+            raw_value = self.variables[key].get().strip()
+            if not raw_value:
+                return None
+
+            try:
+                return float(raw_value)
+            except ValueError as exc:
+                raise ValueError(f"{T['invalid_value']}: {key}") from exc
+
         return UiConfig(
             mode=self.variables["mode"].get(),
             satellite_count=read_int("satellite_count"),
@@ -876,6 +895,13 @@ class TkinterSimulationApp:
             losses_db=read_float("losses_db"),
             satellite_losses_db=read_float("satellite_losses_db"),
             destination_losses_db=read_float("destination_losses_db"),
+            uplink_interference_cn_db=read_optional_float(
+                "uplink_interference_cn_db"
+            ),
+            downlink_interference_cn_db=read_optional_float(
+                "downlink_interference_cn_db"
+            ),
+            intermodulation_cn_db=read_optional_float("intermodulation_cn_db"),
             frame_count=read_int("frame_count"),
             interval_ms=read_int("interval_ms"),
             custom_satellites=tuple(self.custom_satellites),
@@ -947,6 +973,9 @@ class TkinterSimulationApp:
                 "destination_noise_temperature_k",
                 "satellite_losses_db",
                 "destination_losses_db",
+                "uplink_interference_cn_db",
+                "downlink_interference_cn_db",
+                "intermodulation_cn_db",
             }
             target_fields = {
                 "tracked_satellite_name",

@@ -371,6 +371,61 @@ def test_general_selection_station_to_station_uses_highest_total_cn():
     assert samples[0].subsatellite_longitude_rad is not None
 
 
+def test_general_selection_station_to_station_applies_interference_terms():
+    scenario = build_multi_satellite_scenario(
+        satellites=(equatorial_satellite("SAT-1", true_anomaly_deg=5.0),),
+        stations=(
+            SimulatedGroundStation(
+                name="Source",
+                ground_station=GroundStation(0.0, 0.0),
+            ),
+            SimulatedGroundStation(
+                name="Destination",
+                ground_station=GroundStation(0.0, math.radians(10.0)),
+            ),
+        ),
+    )
+    clear_config = default_satellite_link_budget()
+    interfered_config = SatelliteLinkBudgetConfig(
+        uplink_eirp_dbw=clear_config.uplink_eirp_dbw,
+        downlink_eirp_dbw=clear_config.downlink_eirp_dbw,
+        uplink_frequency_hz=clear_config.uplink_frequency_hz,
+        downlink_frequency_hz=clear_config.downlink_frequency_hz,
+        bandwidth_hz=clear_config.bandwidth_hz,
+        satellite_receiver=clear_config.satellite_receiver,
+        ground_receiver=clear_config.ground_receiver,
+        uplink_losses=clear_config.uplink_losses,
+        downlink_losses=clear_config.downlink_losses,
+        uplink_interference_cn_db=20.0,
+        downlink_interference_cn_db=22.0,
+        intermodulation_cn_db=24.0,
+    )
+
+    clear_sample = simulate_link_selection(
+        scenario=scenario,
+        times=[0.0],
+        minimum_elevation=math.radians(-20.0),
+        selection_mode=STATION_TO_STATION_BEST_SATELLITE,
+        source_station_name="Source",
+        destination_station_name="Destination",
+        satellite_link_budget_config=clear_config,
+    )[0]
+    interfered_sample = simulate_link_selection(
+        scenario=scenario,
+        times=[0.0],
+        minimum_elevation=math.radians(-20.0),
+        selection_mode=STATION_TO_STATION_BEST_SATELLITE,
+        source_station_name="Source",
+        destination_station_name="Destination",
+        satellite_link_budget_config=interfered_config,
+    )[0]
+
+    assert interfered_sample.total_cn_db < clear_sample.total_cn_db
+    assert interfered_sample.satellite_link_result.uplink_interference_cn_db == 20.0
+    assert interfered_sample.satellite_link_result.downlink_interference_cn_db == 22.0
+    assert interfered_sample.satellite_link_result.intermodulation_cn_db == 24.0
+
+
 def test_general_selection_station_to_station_falls_back_to_distance_sum():
     scenario = build_multi_satellite_scenario(
         satellites=(

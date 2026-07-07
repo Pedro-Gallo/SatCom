@@ -433,6 +433,13 @@ Animate a fixed ground-station hop through the best visible satellite:
 python examples/animate_station_to_station_link.py
 ```
 
+Optional uplink/downlink interference and intermodulation C/N terms can be
+included in dB:
+
+```bash
+python examples/animate_station_to_station_link.py --uplink-interference-cn 18 --downlink-interference-cn 20 --intermodulation-cn 22
+```
+
 In headless environments, save the animation as a GIF:
 
 ```bash
@@ -717,12 +724,17 @@ work.
 
 ---
 
-## Version 0.9 — Simple Interference Model
+## Version 0.9 — Simple Interference Model ✅
 
-- [ ] Add C/(N+I) calculations from current C/N plus equivalent interference
-- [ ] Support initial interference input as interference power or I/N
-- [ ] Report original C/N, interference impact, C/(N+I), and degradation in dB
-- [ ] Use C/(N+I) for best-link selection when interference is configured
+- [x] Add optional station-to-station uplink interference C/N, downlink
+      interference C/N, and intermodulation C/N terms
+- [x] Combine uplink, downlink, interference, and intermodulation using inverse
+      linear C/N summation, matching the class-slide method
+- [x] Use the degraded total C/N for station-to-station best-satellite selection
+- [x] Expose optional interference/intermodulation inputs in the Portuguese UI
+- [ ] Add alternative inputs from interference power or I/N if needed for later
+      exercises
+- [ ] Report explicit degradation relative to clear-sky C/N
 
 See `docs/roadmap.md` for the current staged implementation plan.
 

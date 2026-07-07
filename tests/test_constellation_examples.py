@@ -81,6 +81,24 @@ def test_station_to_station_example_keeps_link_visible():
     assert all(sample.visible for sample in samples)
 
 
+def test_station_to_station_example_accepts_interference_inputs():
+    clear_samples = build_station_to_station_samples(frame_count=12)
+    interfered_samples = build_station_to_station_samples(
+        frame_count=12,
+        uplink_interference_cn_db=18.0,
+        downlink_interference_cn_db=20.0,
+        intermodulation_cn_db=22.0,
+    )
+
+    assert min(sample.total_cn_db for sample in interfered_samples) < min(
+        sample.total_cn_db for sample in clear_samples
+    )
+    assert (
+        interfered_samples[0].satellite_link_result.uplink_interference_cn_db
+        == 18.0
+    )
+
+
 def test_elliptical_orbit_example_uses_eccentricity():
     orbit = build_elliptical_orbit()
     perigee = orbit.radius_at_true_anomaly(0.0)

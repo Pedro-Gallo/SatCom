@@ -69,6 +69,24 @@ def build_parser():
         default=180,
         help="Delay between animation frames in milliseconds."
     )
+    parser.add_argument(
+        "--uplink-interference-cn",
+        type=float,
+        default=None,
+        help="Optional uplink interference C/N term in dB."
+    )
+    parser.add_argument(
+        "--downlink-interference-cn",
+        type=float,
+        default=None,
+        help="Optional downlink interference C/N term in dB."
+    )
+    parser.add_argument(
+        "--intermodulation-cn",
+        type=float,
+        default=None,
+        help="Optional intermodulation C/N term in dB."
+    )
     return parser
 
 
@@ -76,6 +94,9 @@ def build_station_to_station_samples(
     frame_count,
     source_station_name="Brasilia",
     destination_station_name="Washington DC",
+    uplink_interference_cn_db=None,
+    downlink_interference_cn_db=None,
+    intermodulation_cn_db=None,
 ):
     scenario = build_example_scenario()
     reference_satellite = scenario.constellation.satellites[0]
@@ -98,6 +119,9 @@ def build_station_to_station_samples(
         ),
         uplink_losses=PathLosses(miscellaneous_loss_db=1.0),
         downlink_losses=PathLosses(miscellaneous_loss_db=1.0),
+        uplink_interference_cn_db=uplink_interference_cn_db,
+        downlink_interference_cn_db=downlink_interference_cn_db,
+        intermodulation_cn_db=intermodulation_cn_db,
     )
 
     return simulate_link_selection(
@@ -123,6 +147,9 @@ def main():
         frame_count=args.frames,
         source_station_name=args.source_station,
         destination_station_name=args.destination_station,
+        uplink_interference_cn_db=args.uplink_interference_cn,
+        downlink_interference_cn_db=args.downlink_interference_cn,
+        intermodulation_cn_db=args.intermodulation_cn,
     )
 
     print(f"Frames: {args.frames}")

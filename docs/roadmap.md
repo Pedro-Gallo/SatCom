@@ -74,10 +74,14 @@ the future user interface.
 
 ## 8. Simple Interference Model
 
-- Add C/(N+I) calculations while keeping existing C/N outputs.
-- Start with equivalent interference power or I/N as the user-facing input.
-- Report C/N, interference effect, C/(N+I), and degradation in dB.
-- Use C/(N+I) for best-link selection when interference is configured.
+- Implemented first pass: optional uplink interference C/N, downlink
+  interference C/N, and intermodulation C/N for station-to-station links.
+- Combine all active terms with inverse linear C/N summation, consistent with
+  the Part 4 class-slide method.
+- Use the degraded total C/N for best-satellite selection when those optional
+  terms are configured.
+- Planned refinement: accept interference power or I/N inputs and report the
+  degradation relative to clear-sky C/N explicitly.
 
 ## Future Work
 

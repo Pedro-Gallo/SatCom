@@ -22,6 +22,9 @@ class SatelliteLinkResult:
     downlink: LinkBudgetResult
     total_cn_db: float
     total_margin_db: float | None
+    uplink_interference_cn_db: float | None = None
+    downlink_interference_cn_db: float | None = None
+    intermodulation_cn_db: float | None = None
 
 
 def calculate_satellite_link(
@@ -37,6 +40,9 @@ def calculate_satellite_link(
     required_total_cn_db: float | None = None,
     uplink_losses: PathLosses | None = None,
     downlink_losses: PathLosses | None = None,
+    uplink_interference_cn_db: float | None = None,
+    downlink_interference_cn_db: float | None = None,
+    intermodulation_cn_db: float | None = None,
 ) -> SatelliteLinkResult:
     """
     Computes a bent-pipe satellite link from uplink and downlink budgets.
@@ -67,7 +73,16 @@ def calculate_satellite_link(
         pointing_loss_db=downlink_losses.pointing_loss_db,
         miscellaneous_loss_db=downlink_losses.miscellaneous_loss_db,
     )
-    total_cn_db = combine_cn_db(uplink.cn_db, downlink.cn_db)
+    cn_terms = [
+        uplink.cn_db,
+        downlink.cn_db,
+        uplink_interference_cn_db,
+        downlink_interference_cn_db,
+        intermodulation_cn_db,
+    ]
+    total_cn_db = combine_cn_db(
+        *(cn_db for cn_db in cn_terms if cn_db is not None)
+    )
     total_margin_db = None
 
     if required_total_cn_db is not None:
@@ -78,4 +93,7 @@ def calculate_satellite_link(
         downlink=downlink,
         total_cn_db=total_cn_db,
         total_margin_db=total_margin_db,
+        uplink_interference_cn_db=uplink_interference_cn_db,
+        downlink_interference_cn_db=downlink_interference_cn_db,
+        intermodulation_cn_db=intermodulation_cn_db,
     )

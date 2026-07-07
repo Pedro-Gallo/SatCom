@@ -1550,6 +1550,25 @@ def animate_constellation_links(
                 f"Margin: {_format_link_margin(sample.link_budget_result)}",
             ])
 
+        if sample.satellite_link_result is not None:
+            interference_lines = []
+            if sample.satellite_link_result.uplink_interference_cn_db is not None:
+                interference_lines.append(
+                    "U interf C/N: "
+                    f"{_format_optional_db(sample.satellite_link_result.uplink_interference_cn_db)}"
+                )
+            if sample.satellite_link_result.downlink_interference_cn_db is not None:
+                interference_lines.append(
+                    "D interf C/N: "
+                    f"{_format_optional_db(sample.satellite_link_result.downlink_interference_cn_db)}"
+                )
+            if sample.satellite_link_result.intermodulation_cn_db is not None:
+                interference_lines.append(
+                    "Intermod C/N: "
+                    f"{_format_optional_db(sample.satellite_link_result.intermodulation_cn_db)}"
+                )
+            status_lines.extend(interference_lines)
+
         status_text.set_text("\n".join(status_lines))
         trace_end = (frame_index % sample_count) + 1
         visible_times = time_minutes[:trace_end]

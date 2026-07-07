@@ -36,6 +36,9 @@ class SatelliteLinkBudgetConfig:
     required_total_cn_db: float | None = None
     uplink_losses: PathLosses = PathLosses()
     downlink_losses: PathLosses = PathLosses()
+    uplink_interference_cn_db: float | None = None
+    downlink_interference_cn_db: float | None = None
+    intermodulation_cn_db: float | None = None
 
 
 @dataclass(frozen=True)
@@ -431,6 +434,15 @@ def _select_station_to_station_best_satellite(
                 ),
                 uplink_losses=satellite_link_budget_config.uplink_losses,
                 downlink_losses=satellite_link_budget_config.downlink_losses,
+                uplink_interference_cn_db=(
+                    satellite_link_budget_config.uplink_interference_cn_db
+                ),
+                downlink_interference_cn_db=(
+                    satellite_link_budget_config.downlink_interference_cn_db
+                ),
+                intermodulation_cn_db=(
+                    satellite_link_budget_config.intermodulation_cn_db
+                ),
             )
             total_cn_db = satellite_link_result.total_cn_db
 

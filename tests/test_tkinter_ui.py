@@ -415,6 +415,9 @@ def test_ui_builds_satellite_link_budget_config():
             destination_rx_gain_dbi=35,
             destination_noise_temperature_k=500,
             destination_losses_db=2.5,
+            uplink_interference_cn_db=28,
+            downlink_interference_cn_db=30,
+            intermodulation_cn_db=26,
         )
     )
 
@@ -427,6 +430,9 @@ def test_ui_builds_satellite_link_budget_config():
     assert config.satellite_receiver.losses_db == 1.5
     assert config.ground_receiver.antenna_gain_dbi == 35
     assert config.ground_receiver.losses_db == 2.5
+    assert config.uplink_interference_cn_db == 28
+    assert config.downlink_interference_cn_db == 30
+    assert config.intermodulation_cn_db == 26
 
 
 def test_ui_builds_satellite_link_budget_config_with_parabolic_gains():
