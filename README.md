@@ -12,10 +12,11 @@ The tool is designed to support both educational and engineering applications, a
 
 The current implementation focuses on the mathematical core for GEO satellite
 geometry, PQW/ECI/ECEF orbital coordinate transforms, a simple 3D globe
-visualization, ideal Keplerian orbit sampling, the first complete one-way
-thermal-noise link budget, and a reusable constellation simulation layer. The
-broader interface, pass prediction, and advanced propagation models are planned
-in the roadmap below.
+visualization, ideal Keplerian orbit sampling, one-way and bent-pipe
+thermal-noise link budgets, simple interference/intermodulation terms,
+telemetry export, and a reusable constellation simulation layer. Pass
+prediction, rain attenuation, and advanced propagation models are planned in
+the roadmap below.
 
 ---
 
@@ -69,8 +70,8 @@ Coordinate systems:
 - ECEF (Earth-Centered Earth-Fixed)
 - ENU (East-North-Up)
 
-ENU transforms, perturbation models, and ground-track pass prediction are not
-implemented yet.
+Dedicated public ENU conversion helpers, perturbation models, and ground-track
+pass prediction are not implemented yet.
 
 ---
 
@@ -132,8 +133,8 @@ Planned link-budget capabilities:
 
 - Physical atmospheric attenuation models
 - ITU rain attenuation with regional rain data
-- Simple C/(N+I) interference analysis
-- Intermodulation and detailed transponder behavior
+- Interference power or I/N inputs in addition to the current C/N terms
+- Detailed transponder behavior
 
 ---
 
@@ -149,14 +150,15 @@ The current visualization module can render a 3D globe view with:
 - Constellation link tracking
 - Satellite path visualization
 - Elevation over time
-- C/N variation over time when link-budget inputs are configured
+- Azimuth, C/N, and received-power variation over time when configured
+- CSV and JSON export for simulation telemetry
 
 Planned graphical analysis:
 
 - Satellite visibility windows
 - Link margin variations
 - Ground tracks
-- Additional communication performance indicators
+- Additional communication performance indicators and report views
 
 A Portuguese Tkinter input window is available for scenario and link-budget
 setup. It can run a fixed class-style example, generate seeded random
@@ -168,13 +170,13 @@ before opening the Matplotlib globe animation and telemetry plots.
 
 # User Interface Language
 
-The future user interface should be written primarily in Portuguese, because
-the project is based on a Portuguese-language satellite communications course.
+The user interface is written primarily in Portuguese, because the project is
+based on a Portuguese-language satellite communications course.
 Internal code, APIs, and engineering units remain in English for consistency
 with Python conventions, while user-facing labels, forms, plots, help text, and
 reports should use Portuguese.
 
-Planned UI language approach:
+UI language approach:
 
 - Keep computational modules language-neutral and independent from UI text
 - Store user-facing strings in a dedicated translation/resource layer
@@ -248,8 +250,11 @@ The project follows a modular architecture:
 │   └── plot_leo_link.py
 │
 └── tests/
+    ├── test_brasilsat_b2_example.py
     ├── test_coordinates.py
     ├── test_constellation_examples.py
+    ├── test_example_exports.py
+    ├── test_export.py
     ├── test_ku_tdma_example.py
     ├── test_link_budget.py
     ├── test_tkinter_ui.py
@@ -294,9 +299,8 @@ Folium/Cartopy, and ReportLab.
 Clone the repository:
 
 ```bash
-git clone ---
-
-cd ---
+git clone <repository-url>
+cd SatCom
 ```
 
 Create a virtual environment:
@@ -341,7 +345,7 @@ satellites/ground stations.
 
 ---
 
-# Running the Globe Example
+# Running Examples
 
 Render the Washington DC to GEO satellite example:
 
@@ -649,8 +653,9 @@ Link margin:
     - [x] GEO link budget reference case
     - [x] Comparison with expected textbook values
 
-Advanced atmospheric attenuation, rain fading, interference, intermodulation,
-and detailed transponder behavior remain future work.
+Advanced atmospheric attenuation, rain fading, and detailed transponder
+behavior remain future work. Simple C/N-based interference and intermodulation
+terms are available for station-to-station links.
 
 ---
 
@@ -696,9 +701,10 @@ work.
 - [x] Basic link-budget controls
 - [x] Matplotlib constellation animation launched from the UI
 - [x] Elevation and C/N telemetry plots
+- [x] CSV/JSON export for the last simulated samples
 - [x] Basic input validation and user guidance
 - [ ] More advanced in-app guidance and presets
-- [ ] Export reports
+- [ ] Report-grade PDF/HTML export
 
 ---
 
@@ -823,7 +829,9 @@ The current model does not include:
 - Antenna pointing errors
 - Doppler effects
 
-Physical rain attenuation and interference are planned for future versions.
+Physical rain attenuation is planned for a future version. Simple
+interference/intermodulation terms are implemented as equivalent C/N inputs,
+but detailed interferer geometry and spectrum modeling are not included yet.
 
 ---
 
